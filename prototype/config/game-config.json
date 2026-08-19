@@ -6,7 +6,7 @@
     "trackedLinks": true
   },
   "CONFIG": {
-    "PREP_TIME": 12.0,
+    "PREP_TIME": 8.0,
     "RETRY_TIME": 3.0,
     "TAP_GAIN": 7,
     "RANK2_GAUGE": 50,
