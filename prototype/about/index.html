@@ -1,0 +1,423 @@
+<!DOCTYPE html>
+<html lang="ja">
+
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>南部もぐり観光RPGについて — 開発の目的と意図</title>
+  <meta name="description" content="岩手県洋野町の潜水技術「南部もぐり」を約1分で疑似体験するブラウザゲーム。種市高校・海洋開発科を知ってもらう入口として開発しています。">
+  <meta property="og:type" content="website">
+  <meta property="og:site_name" content="南部もぐり観光RPG">
+  <meta property="og:title" content="南部もぐり観光RPGについて — 開発の目的と意図">
+  <meta property="og:description" content="南部もぐりを約1分で疑似体験し、種市高校・海洋開発科への関心につなげるブラウザゲームの紹介ページです。">
+  <meta property="og:url" content="https://nambu-moguri.com/about/">
+  <meta property="og:locale" content="ja_JP">
+  <!--
+  【教育委員会・学校関係者向け 紹介ページ】
+  ゲーム本体とは独立した静的LP。目的・開発意図・安心材料を1ページで説明する。
+  デザインはゲーム本体の深海ポスター調（poster-theme.css のトークン）を踏襲。
+  -->
+  <style>
+    :root {
+      --sea-black: #020b11;
+      --sea-deep: #001d2b;
+      --sea-blue: #034963;
+      --sea-cyan: #27b8d3;
+      --sea-foam: #b8eef4;
+      --poster-white: #f8fbfa;
+      --poster-muted: #b9dce2;
+      --poster-panel: rgba(1, 18, 27, 0.82);
+      --poster-gold: #f4d37a;
+      --font: "Hiragino Kaku Gothic ProN", "Yu Gothic", "Noto Sans JP", sans-serif;
+    }
+
+    * { margin: 0; padding: 0; box-sizing: border-box; }
+
+    body {
+      font-family: var(--font);
+      color: var(--poster-white);
+      background:
+        radial-gradient(ellipse at 50% -4%, rgba(184, 246, 249, 0.35) 0%, rgba(42, 183, 207, 0.16) 18%, transparent 43%),
+        linear-gradient(180deg, #087e9c 0%, #04546d 14%, #012f43 38%, #001a2a 66%, var(--sea-black) 100%);
+      background-attachment: fixed;
+      line-height: 1.8;
+    }
+
+    .light-ray {
+      position: fixed;
+      inset: 0;
+      pointer-events: none;
+      background:
+        linear-gradient(166deg, transparent 0 18%, rgba(147, 237, 245, 0.07) 18.5%, transparent 30%),
+        linear-gradient(194deg, transparent 0 11%, rgba(68, 197, 218, 0.08) 11.5%, transparent 27%);
+      animation: ray-drift 14s ease-in-out infinite alternate;
+      z-index: 0;
+    }
+
+    @keyframes ray-drift {
+      from { transform: translateX(-1.5%); opacity: 0.8; }
+      to   { transform: translateX(1.5%); opacity: 1; }
+    }
+
+    main {
+      position: relative;
+      z-index: 1;
+      max-width: 860px;
+      margin: 0 auto;
+      padding: clamp(28px, 6vh, 64px) clamp(18px, 5vw, 40px) 80px;
+    }
+
+    section { margin-bottom: clamp(44px, 8vh, 72px); }
+
+    .kicker {
+      display: inline-block;
+      font-size: clamp(12px, 1.6vw, 14px);
+      font-weight: 800;
+      letter-spacing: 0.22em;
+      color: var(--sea-cyan);
+      border: 1px solid rgba(39, 184, 211, 0.55);
+      border-radius: 999px;
+      padding: 6px 18px;
+      margin-bottom: 20px;
+    }
+
+    h1 {
+      font-size: clamp(30px, 6vw, 52px);
+      font-weight: 900;
+      letter-spacing: 0.06em;
+      line-height: 1.3;
+      text-shadow: 0 4px 24px rgba(0, 20, 32, 0.65);
+    }
+
+    h2 {
+      font-size: clamp(20px, 3.2vw, 30px);
+      font-weight: 900;
+      letter-spacing: 0.05em;
+      margin-bottom: 20px;
+      padding-left: 14px;
+      border-left: 5px solid var(--sea-cyan);
+    }
+
+    .hero { text-align: center; padding-top: clamp(12px, 4vh, 36px); }
+
+    .hero .sub {
+      margin-top: 18px;
+      font-size: clamp(15px, 2.4vw, 21px);
+      font-weight: 700;
+      color: var(--sea-foam);
+      letter-spacing: 0.08em;
+    }
+
+    .hero .lead { margin-top: 14px; }
+
+    .lead {
+      font-size: clamp(14px, 1.9vw, 17px);
+      color: var(--poster-muted);
+      font-weight: 600;
+    }
+
+    .gold { color: var(--poster-gold); font-style: normal; }
+
+    .cta-row {
+      display: flex;
+      gap: 14px;
+      justify-content: center;
+      flex-wrap: wrap;
+      margin-top: 30px;
+    }
+
+    .btn {
+      display: inline-block;
+      font-weight: 900;
+      font-size: clamp(15px, 2vw, 18px);
+      letter-spacing: 0.08em;
+      text-decoration: none;
+      border-radius: 6px;
+      padding: 14px 34px;
+      border: 2px solid var(--poster-white);
+      color: var(--poster-white);
+      background: rgba(1, 13, 19, 0.88);
+      box-shadow: inset 0 0 0 1px rgba(39, 184, 211, 0.8), 0 8px 22px rgba(0, 0, 0, 0.34);
+      transition: background 0.15s ease, color 0.15s ease;
+    }
+
+    .btn.primary {
+      background: var(--sea-cyan);
+      color: #061217;
+      border-color: var(--sea-cyan);
+    }
+
+    .btn:hover { background: var(--sea-foam); color: #061217; border-color: var(--sea-foam); }
+
+    .panel {
+      background: var(--poster-panel);
+      border: 1px solid rgba(184, 238, 244, 0.28);
+      border-radius: 10px;
+      padding: clamp(18px, 3vw, 28px);
+    }
+
+    .grid2 {
+      display: grid;
+      grid-template-columns: 1fr 1fr;
+      gap: 14px;
+    }
+
+    .grid3 {
+      display: grid;
+      grid-template-columns: 1fr 1fr 1fr;
+      gap: 14px;
+    }
+
+    @media (max-width: 640px) {
+      .grid2, .grid3 { grid-template-columns: 1fr; }
+    }
+
+    .panel h3 {
+      font-size: clamp(15px, 2.2vw, 18px);
+      font-weight: 900;
+      color: var(--sea-foam);
+      margin-bottom: 10px;
+      letter-spacing: 0.06em;
+    }
+
+    .panel p, .panel li {
+      font-size: clamp(13.5px, 1.8vw, 16px);
+      color: var(--poster-muted);
+      font-weight: 600;
+    }
+
+    ul { list-style: none; }
+
+    ul li {
+      position: relative;
+      padding-left: 1.3em;
+      margin: 0.5em 0;
+      line-height: 1.75;
+    }
+
+    ul li::before {
+      content: "▸";
+      position: absolute;
+      left: 0;
+      color: var(--sea-cyan);
+    }
+
+    .purpose-badge {
+      display: inline-block;
+      font-size: 12px;
+      font-weight: 900;
+      letter-spacing: 0.18em;
+      color: #061217;
+      background: var(--poster-gold);
+      border-radius: 4px;
+      padding: 3px 10px;
+      margin-bottom: 12px;
+    }
+
+    .purpose-badge.sub-badge { background: rgba(184, 238, 244, 0.85); }
+
+    .flow {
+      display: grid;
+      grid-template-columns: repeat(3, 1fr);
+      gap: 12px;
+      counter-reset: step;
+    }
+
+    @media (max-width: 640px) { .flow { grid-template-columns: 1fr; } }
+
+    .flow .step {
+      background: var(--poster-panel);
+      border: 1px solid rgba(184, 238, 244, 0.28);
+      border-radius: 10px;
+      padding: 16px;
+      counter-increment: step;
+    }
+
+    .flow .step::before {
+      content: "0" counter(step);
+      display: block;
+      font-size: 13px;
+      font-weight: 900;
+      letter-spacing: 0.2em;
+      color: var(--sea-cyan);
+      margin-bottom: 6px;
+    }
+
+    .flow .step strong {
+      display: block;
+      font-size: clamp(14px, 2vw, 16px);
+      color: var(--poster-white);
+      margin-bottom: 4px;
+    }
+
+    .flow .step span {
+      font-size: clamp(12.5px, 1.7vw, 14px);
+      color: var(--poster-muted);
+      font-weight: 600;
+    }
+
+    .big-copy {
+      font-size: clamp(20px, 3.6vw, 34px);
+      font-weight: 900;
+      line-height: 1.6;
+      letter-spacing: 0.04em;
+      text-align: center;
+      margin: 10px 0 24px;
+    }
+
+    footer {
+      position: relative;
+      z-index: 1;
+      text-align: center;
+      padding: 28px 18px 44px;
+      font-size: 13px;
+      font-weight: 600;
+      color: var(--poster-muted);
+      border-top: 1px solid rgba(184, 238, 244, 0.18);
+    }
+
+    footer a { color: var(--sea-foam); }
+  </style>
+</head>
+
+<body>
+  <div class="light-ray" aria-hidden="true"></div>
+
+  <main>
+    <!-- ヒーロー -->
+    <section class="hero">
+      <span class="kicker">岩手県洋野町 × 種市高校</span>
+      <h1>南部もぐり観光RPG</h1>
+      <p class="sub">重い伝統装備を身につけて、海へ潜る。</p>
+      <p class="lead">
+        洋野町種市に受け継がれる潜水技術「南部もぐり」を、<br>
+        約1分のブラウザゲームで疑似体験できます。
+      </p>
+      <div class="cta-row">
+        <a class="btn primary" href="../">今すぐ潜ってみる</a>
+        <a class="btn" href="#purpose">開発の目的を見る</a>
+      </div>
+    </section>
+
+    <!-- これは何か -->
+    <section>
+      <h2>このゲームは何か</h2>
+      <div class="panel">
+        <p>
+          「南部もぐり」は、岩手県洋野町種市で明治時代から受け継がれてきた潜水技術です。
+          このゲームは、装備の準備から潜水・帰還までの流れを約1分で体験できるブラウザゲームとして制作しました。
+          アプリのインストールは不要で、スマートフォン・PCのブラウザだけで動作します。
+        </p>
+      </div>
+    </section>
+
+    <!-- 目的 -->
+    <section id="purpose">
+      <h2>開発の目的</h2>
+      <p class="big-copy">南部もぐりの入口をつくり、<br><em class="gold">種市高校・海洋開発科への関心</em>につなげる</p>
+      <div class="grid2">
+        <div class="panel">
+          <span class="purpose-badge">主目的</span>
+          <h3>種市高校・海洋開発科の認知向上</h3>
+          <ul>
+            <li>全国で唯一、潜水を専門的に学べる海洋開発科の存在を知ってもらう</li>
+            <li>ゲーム体験から南部もぐり体験講座・学校の情報へ案内する</li>
+            <li>進学先としての関心・志願につなげる</li>
+          </ul>
+        </div>
+        <div class="panel">
+          <span class="purpose-badge sub-badge">教育面のねらい</span>
+          <h3>探究学習・ITへの興味の入口</h3>
+          <ul>
+            <li>「自分の学校を紹介するアプリ開発」という探究学習のテーマ例を示す</li>
+            <li>生徒がプログラミングやアプリ開発に興味を持つきっかけをつくる</li>
+            <li>学校の魅力を外部へ伝えるプレゼンテーション力の題材にする</li>
+          </ul>
+        </div>
+      </div>
+      <div class="panel" style="margin-top:14px">
+        <h3>ゲーム内の報酬について</h3>
+        <p>
+          ゲームクリア後に表示される招待券・クーポンは、プレイを楽しくするための<b class="gold">ゲーム内のインセンティブ要素</b>です。
+          リンク先は種市歴史民俗資料館・体験講座・洋野町観光ポータルなどの公式情報のみで、特定の事業者の宣伝を目的とするものではありません。
+        </p>
+      </div>
+    </section>
+
+    <!-- 開発の意図 -->
+    <section>
+      <h2>開発の意図</h2>
+      <div class="grid3">
+        <div class="panel">
+          <h3>原体験から</h3>
+          <p>開発者が実際に洋野町を訪れ、種市の南部もぐりを自分の目で見た体験がきっかけです。</p>
+        </div>
+        <div class="panel">
+          <h3>地域の学びとの接続</h3>
+          <p>洋野町スパルタキャンプ（高校生以上対象のプログラミング講座）と連続した取り組みとして、高校生がアプリ開発に踏み出す入口を意識しています。</p>
+        </div>
+        <div class="panel">
+          <h3>域外への発信</h3>
+          <p>南部もぐりを知らない人にも、短時間の体験を通じて種市の文化と学校の存在を届けます。</p>
+        </div>
+      </div>
+    </section>
+
+    <!-- ゲームの流れ -->
+    <section>
+      <h2>ゲームの流れ（約1分）</h2>
+      <div class="flow">
+        <div class="step">
+          <strong>潜水の準備</strong>
+          <span>船の上で装備を整えるタイムアタック。準備が整うほど遠くへ潜れる。</span>
+        </div>
+        <div class="step">
+          <strong>海底を探索</strong>
+          <span>潜水地点を選んで海へ。地点ごとに見つかるものが変わる。</span>
+        </div>
+        <div class="step">
+          <strong>帰還と発見</strong>
+          <span>宝箱の中身とともに、資料館や体験講座など公式情報への案内が表示される。</span>
+        </div>
+      </div>
+    </section>
+
+    <!-- 安心して使えるために -->
+    <section>
+      <h2>安心してご利用いただくために</h2>
+      <div class="grid2">
+        <div class="panel">
+          <h3>個人情報を収集しません</h3>
+          <p>氏名・連絡先などの入力は一切ありません。利用状況の把握は匿名の統計情報のみで行い、個人を特定する情報は送信されません。</p>
+        </div>
+        <div class="panel">
+          <h3>ブラウザだけで完結</h3>
+          <p>アプリのインストール・会員登録は不要です。URLを開くだけで、スマートフォンでもPCでも動作します。</p>
+        </div>
+        <div class="panel">
+          <h3>外部リンクは公式情報のみ</h3>
+          <p>ゲームからの案内先は、種市歴史民俗資料館・種市高校体験講座・洋野町観光ポータルなどの公式ページに限定しています。</p>
+        </div>
+        <div class="panel">
+          <h3>文化への敬意</h3>
+          <p>南部もぐりの文化は、種市の関係機関を尊重して扱っています。ゲームの表現について、ご指摘・ご助言をいつでも歓迎します。</p>
+        </div>
+      </div>
+    </section>
+
+    <!-- CTA -->
+    <section class="hero">
+      <p class="big-copy">まずは<em class="gold">1分</em>、潜ってみてください。</p>
+      <div class="cta-row">
+        <a class="btn primary" href="../">南部もぐり観光RPGで遊ぶ</a>
+      </div>
+    </section>
+  </main>
+
+  <footer>
+    <p>南部もぐり観光RPG — 開発: 丹内智弥（洋野町スパルタキャンプ参加者）</p>
+    <p><a href="../">ゲーム本体へ</a></p>
+  </footer>
+</body>
+
+</html>
