@@ -18,7 +18,7 @@ function readFlag(key, cap) {
   return 0;
 }
 const flags = {
-  trail:readFlag('trail',511), follow:readFlag('follow',7), campDate:readFlag('campDate',99981231),
+  relay:readFlag('relay',31), trail:readFlag('trail',511), follow:readFlag('follow',7), campDate:readFlag('campDate',99981231),
   months:readFlag('months',99999), lastMonth:readFlag('lastMonth',999912),
   visits:readFlag('visits',15), wins:readFlag('wins',7), answers:readFlag('answers',(1<<lessons.length)-1),
   actions:readFlag('actions',15), best:readFlag('best',9999)
@@ -30,7 +30,7 @@ function save(key, value) {
 const earn = (key,i) => save(key, flags[key] | (1 << i));
 const rank = () => titleFor(flags.wins,flags.answers,flags.actions);
 const analyticsReady = loadGameConfig().then(data=>{
-  ANALYTICS.init({config_version:data.config_version, game_version:'2.1.0', features:data.features});
+  ANALYTICS.init({config_version:data.config_version, game_version:'2.2.0', features:data.features});
   return true;
 }).catch(()=>false);
 
@@ -233,7 +233,7 @@ function logbook(){
     <section class="sheet"><h3>現地スタンプ　${count(flags.visits)} / 4</h3>
     <p class="hint">現地での測位は任意です。称号はどこからでも獲得できます。</p>
     ${stamps(spots,flags.visits,'map')}<div class="flow-links">${btn('map','まち歩きへ')}</div></section>
-    ${row('camp','map','洋野まち巡りクエスト',flags.trail&256?'ヒロノットで振り返りを達成！':'ヒロノットから、町の人に会いに。')}
+    ${row('camp','map','洋野まち巡りクエスト',(flags.relay&8?flags.relay&16:flags.trail&256)?(flags.relay&8?'チームで町巡りを達成！':'ヒロノットで振り返りを達成！'):'ヒロノットから、町の人に会いに。')}
     ${row('aftercamp','people','合宿後の約束　'+count(flags.follow)+' / 3','月替わりの活動　'+flags.months+'か月')}
     ${row('town','people','洋野とつながる　'+count(flags.actions)+' / 4','町の人の話を読み、次の一歩を選ぼう。')}
     ${row('book','book','海の図鑑　'+count(flags.answers)+' / 9','正解した謎にはチェックがつきます。')}
@@ -314,15 +314,19 @@ function help(){
       <p>「六号」は創作の潜水士。イラストはAI生成で、調査内容や時間、装備はゲーム用の表現です。潜水の手順や実在の沈船の位置を示すものではありません。</p>
       <p>歴史や設備は図鑑の各回答にある出典を確認してください。関係機関による監修や公式認定は受けていません。</p>
       ${link('https://tannai.works/mv/kono-omosa-wo','六号の物語を描いたMV「この重さを」')}　<a class="source" href="about/">制作の背景</a></details>
+    <details><summary>ヒロノット発の協力プレイ</summary>
+      <p>「チームで協力」を選び、同じテーマとスポットで話を聞くか資料を読みます。聞き手が3語を伝え、解き手が対応する数字を見つけましょう。1台なら交代で、2台ならそれぞれ答えを入力します。別のブラウザへの進捗の自動同期はありません。2か所以上で協力印を集め、拠点で発表すると達成です。</p>
+      <p>4人の案内役は架空の人物です。地図の経路は地域の道路データから端末内で計算する目安です。通行可否や避難先は現地の案内を確認してください。</p>
+      <div class="flow-links">${btn('camp','まち巡りへ','plain')}</div></details>
     <details><summary>まち歩きとデータの扱い</summary>
-      <p>歩行中や運転中は遊ばないでください。位置情報はまち歩き画面でボタンを押したときだけ使います。緯度・経度や移動履歴をゲームが保存・送信することはありません。地図の表示には国土地理院から画像を読み込みます。</p>
+      <p>歩行中や運転中は遊ばないでください。まち歩きでは1回の測位、まち巡りでは1回の測位か到着の自動検知を選べます。自動検知は地図のあるクエスト画面を表示中だけ動作し、停止ボタンや画面移動・非表示で終了します。緯度・経度や移動履歴をゲームが保存・送信することはありません。地図の表示には国土地理院から画像を読み込みます。</p>
       <p>まち巡りの進捗、設定した合宿終了日や最後に月替わり課題を達成した月はこのブラウザだけに保存されます。氏名や会話の内容は入力不要です。予定ファイルは希望した方が端末で作成し、自分のカレンダーに取り込めます。</p>
       <p>得点や各地点のスタンプの有無はこのブラウザだけに保存します。既存の利用計測ではプレイごとのランダムな識別子で開始・完了・再プレイ・一部の外部リンクの利用を集計します。手帳の印やクイズの答えは送信しません。</p>
       <p>「成績をコピー」でコピーするのは称号、得点、クリア数、正解数とゲームのURLです。</p></details>
   </section>${row('map','map','まち歩き','現地の安全情報と4地点のクイズ')}${row('book','book','海の図鑑','9問のクイズと出典')}</div>`);
 }
 const routes={
-  ...campScreens({flags, save, renderPage, btn, link, showMap, chime, notice, memoryOnly:()=>memoryOnly}),
+  ...campScreens({flags, save, setCleanup:fn=>{cleanup=fn;}, renderPage, btn, link, showMap, chime, notice, memoryOnly:()=>memoryOnly}),
   home:()=>{switchTo('home');$('.launch').focus({preventScroll:true});},
   hironot:()=>showMap(3),
   letterQuiz:()=>quiz(weeklyLetter()[4],'town'),
@@ -344,7 +348,7 @@ document.addEventListener('click',event=>{
   else routes[to]?.();
 });
 document.addEventListener('keydown',e=>{
-  if(e.key==='Escape' && !movie.open && page!=='dive' && page!=='home') routes.home();
+  if(e.key==='Escape' && !document.querySelector('dialog[open]') && page!=='dive' && page!=='home') routes.home();
 });
 function openAnchor(){
   if(location.hash==='#camp') routes.camp();
