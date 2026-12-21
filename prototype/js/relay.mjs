@@ -51,7 +51,7 @@ export function createRelay(site, theme) {
   };
 }
 
-export function mountRelay(host, {site, theme, onClear}) {
+export function mountRelay(host, {site, theme, onClear, live=false}) {
   const game = createRelay(site, theme);
   const stop = stops[site];
   host.innerHTML = `<section class="relay" aria-label="町の暗号">
@@ -67,7 +67,7 @@ export function mountRelay(host, {site, theme, onClear}) {
         <button type="button" data-relay="a"><b>A</b>聞き手<small>物語を読む</small></button>
         <button type="button" data-relay="b"><b>B</b>解き手<small>数字に変える</small></button>
       </div>
-      <p class="hint">2台なら同じ地点とテーマを選び、それぞれの端末で同じ答えを入力しよう。自動同期はありません。</p>`;
+      <p class="hint">${live?'同じ地点を開いた仲間と手がかりを交換しよう。各自が答えを入力すると、チームに協力印が届きます。':'2台なら同じ地点とテーマを選び、それぞれの端末で同じ答えを入力しよう。自動同期はありません。'}</p>`;
     for (const button of body.querySelectorAll('[data-relay]')) {
       button.onclick = () => play(button.dataset.relay === 'a');
     }
@@ -102,7 +102,7 @@ export function mountRelay(host, {site, theme, onClear}) {
       const result = game.press(key);
       if (result === 'clear') {
         body.innerHTML = '<p role="status">正解！　町の暗号が解けました。</p>';
-        onClear();
+        onClear(game.digits);
         return;
       }
       const digits = game.digits;

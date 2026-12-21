@@ -1,3 +1,4 @@
+import { takeInvite } from './team-client.mjs';
 import { campScreens } from './camp-ui.mjs';
 import { startHose } from './hose.mjs';
 import { icon } from './icons.mjs';
@@ -30,7 +31,7 @@ function save(key, value) {
 const earn = (key,i) => save(key, flags[key] | (1 << i));
 const rank = () => titleFor(flags.wins,flags.answers,flags.actions);
 const analyticsReady = loadGameConfig().then(data=>{
-  ANALYTICS.init({config_version:data.config_version, game_version:'2.2.0', features:data.features});
+  ANALYTICS.init({config_version:data.config_version, game_version:'2.3.0', features:data.features});
   return true;
 }).catch(()=>false);
 
@@ -67,7 +68,7 @@ const row = (to,mark,title,sub)=>btn(to,`${icon(mark)}<span><strong>${title}</st
 const info = (text)=>`<p class="lede">${text}</p>`;
 
 function switchTo(name) {
-  // These anchors select static game screens only. No progress is put in a link.
+  // QR credentials have already been removed from the URL. Progress never goes in links.
   const deepLink = name==='camp'||name==='aftercamp' ? '#'+name : '';
   if(deepLink!==location.hash && (deepLink || ['#camp','#aftercamp'].includes(location.hash))) {
     history.replaceState(null,'',location.pathname+location.search+deepLink);
@@ -315,13 +316,15 @@ function help(){
       <p>歴史や設備は図鑑の各回答にある出典を確認してください。関係機関による監修や公式認定は受けていません。</p>
       ${link('https://tannai.works/mv/kono-omosa-wo','六号の物語を描いたMV「この重さを」')}　<a class="source" href="about/">制作の背景</a></details>
     <details><summary>ヒロノット発の協力プレイ</summary>
-      <p>「チームで協力」を選び、同じテーマとスポットで話を聞くか資料を読みます。聞き手が3語を伝え、解き手が対応する数字を見つけましょう。1台なら交代で、2台ならそれぞれ答えを入力します。別のブラウザへの進捗の自動同期はありません。2か所以上で協力印を集め、拠点で発表すると達成です。</p>
+      <p>各自のスマホで遊ぶときは「QRでチームを作る」を開きます。仲間はスマホのカメラでQRを読み、確認コードを代表に見せて承認を受けます。全員が1問以上、班で2地点以上の暗号を解き、全員が発表するとクリアです。位置の共有は任意です。</p>
+      <p>通信せずに遊ぶときは「チームで協力」を選び、同じテーマとスポットで話を聞くか資料を読みます。聞き手が3語を伝え、解き手が対応する数字を見つけましょう。1台なら交代で、2台ならそれぞれ答えを入力します。別のブラウザへの進捗の自動同期はありません。2か所以上で協力印を集め、拠点で発表すると達成です。</p>
       <p>4人の案内役は架空の人物です。地図の経路は地域の道路データから端末内で計算する目安です。通行可否や避難先は現地の案内を確認してください。</p>
       <div class="flow-links">${btn('camp','まち巡りへ','plain')}</div></details>
     <details><summary>まち歩きとデータの扱い</summary>
-      <p>歩行中や運転中は遊ばないでください。まち歩きでは1回の測位、まち巡りでは1回の測位か到着の自動検知を選べます。自動検知は地図のあるクエスト画面を表示中だけ動作し、停止ボタンや画面移動・非表示で終了します。緯度・経度や移動履歴をゲームが保存・送信することはありません。地図の表示には国土地理院から画像を読み込みます。</p>
-      <p>まち巡りの進捗、設定した合宿終了日や最後に月替わり課題を達成した月はこのブラウザだけに保存されます。氏名や会話の内容は入力不要です。予定ファイルは希望した方が端末で作成し、自分のカレンダーに取り込めます。</p>
-      <p>得点や各地点のスタンプの有無はこのブラウザだけに保存します。既存の利用計測ではプレイごとのランダムな識別子で開始・完了・再プレイ・一部の外部リンクの利用を集計します。手帳の印やクイズの答えは送信しません。</p>
+      <p>歩行中や運転中は遊ばないでください。まち歩きでは1回の測位、まち巡りでは1回の測位か到着の自動検知を選べます。自動検知は地図のあるクエスト画面を表示中だけ動作し、停止ボタンや画面移動・非表示で終了します。QRチームで本人が位置共有をオンにしたときだけ、丸めた最新位置をサーバー経由で承認済みの仲間に表示します。オフや非表示で共有は止まり、通信断でも最長60秒で位置が消えます。移動履歴は作りません。地図の表示には国土地理院から画像を読み込みます。</p>
+      <p>端末だけで遊んだまち巡りの進捗、設定した合宿終了日や最後に月替わり課題を達成した月はこのブラウザだけに保存されます。氏名や会話の内容は入力不要です。予定ファイルは希望した方が端末で作成し、自分のカレンダーに取り込めます。</p>
+      <p>QRチームでは参加後のニックネーム、挑戦中の地点、達成した課題・現地印と発表状況が共有されます。退出または除外で本人分、解散または作成12時間後に共有データが消えます。端末にチーム参加用の一時Cookieを使います。</p>
+      <p>個人用手帳の成績・印はこのブラウザに保存します。既存の利用計測ではプレイごとのランダムな識別子で開始・完了・再プレイ・一部の外部リンクの利用を集計します。計測には手帳の印やクイズの答えを送りません。</p>
       <p>「成績をコピー」でコピーするのは称号、得点、クリア数、正解数とゲームのURLです。</p></details>
   </section>${row('map','map','まち歩き','現地の安全情報と4地点のクイズ')}${row('book','book','海の図鑑','9問のクイズと出典')}</div>`);
 }
@@ -351,7 +354,9 @@ document.addEventListener('keydown',e=>{
   if(e.key==='Escape' && !document.querySelector('dialog[open]') && page!=='dive' && page!=='home') routes.home();
 });
 function openAnchor(){
-  if(location.hash==='#camp') routes.camp();
+  const invitation=takeInvite();
+  if(invitation) routes.camp(invitation);
+  else if(location.hash==='#camp') routes.camp();
   else if(location.hash==='#aftercamp') routes.aftercamp();
   else if(page==='camp'||page==='aftercamp') routes.home();
 }
