@@ -99,3 +99,17 @@ export function singleEvent({id,date,title,detail},now=Date.now()){
     'END:VEVENT','END:VCALENDAR',''
   ].map(fold).join('\r\n');
 }
+
+// Only the agreed time, place and fixed prompts. No roster, votes or access link.
+export function groupEvent({date,time,remote,site},place,detail,now=Date.now()){
+  const utc=ms=>new Date(ms).toISOString().replace(/[-:]/g,'').slice(0,15)+'Z';
+  const start=utc(Date.parse(date+'T'+time+':00+09:00'));
+  const where=remote?'オンライン':'岩手県洋野町 '+place;
+  return [
+    'BEGIN:VCALENDAR','VERSION:2.0','PRODID:-//Nambu Moguri//Hirono Team//JA',
+    'BEGIN:VEVENT','UID:reunion-'+start+'-'+site+'-'+Number(remote)+'@nambu-moguri.com',
+    'DTSTAMP:'+utc(now),'DTSTART:'+start,'SUMMARY:'+text('洋野町 おかえりミッション・'+place),
+    'LOCATION:'+text(where),'DESCRIPTION:'+text(detail+'\n参加したブラウザで「合宿のあと」を開こう。\n'+gameUrl),
+    'URL:'+gameUrl,'END:VEVENT','END:VCALENDAR',''
+  ].map(fold).join('\r\n');
+}

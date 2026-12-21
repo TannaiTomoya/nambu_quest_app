@@ -1,0 +1,24 @@
+.card-share{margin:0 0 18px;padding:16px;border:1px solid #b0dac95e;border-radius:16px;background:#0b3142;scroll-margin:12px;overflow-wrap:anywhere}
+.card-share .cs-top,.card-share footer,.card-share .cs-option{display:flex;align-items:center;justify-content:space-between;gap:10px}
+.card-share .cs-top h3{font:700 20px/1.4 var(--serif);color:var(--gold);margin:0}
+.card-share .cs-top span,.card-share small{font-size:13px;line-height:1.45;color:#bde7dd}
+.card-share p{font-size:14px;line-height:1.7;margin:10px 0}
+.card-share button{min-height:44px;line-height:1.4;border:1px solid #9ce5d1;border-radius:24px;padding:6px 12px;font-size:14px;font-weight:600;color:#9ce5d1}
+.card-share button[data-send-card]{background:var(--gold);border-color:var(--gold);color:#062633}
+.card-share button[data-to]{margin-top:14px;width:100%}
+.cs-grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,225px),1fr));gap:14px;margin:14px 0}
+.cs-print{background:#fff0cf;color:#113c46;border-radius:4px;padding:10px;box-shadow:0 4px 0 #061e2c;max-width:420px;margin:auto;width:100%}
+.card-share .cs-print img{display:block;width:100%;margin:0 0 6px}
+.card-share .cs-print small{color:#84421d;font-weight:700}
+.card-share .cs-print h4{font:700 20px/1.5 var(--serif);margin:0;color:#103441}
+.card-share .cs-print p{margin:0 0 6px;color:#163745}
+.cs-print footer{border-top:1px dashed #8b582e80;padding:9px 0 3px;font-size:14px;font-weight:700}
+.cs-print footer span{flex:none;border:3px double #bd432c;color:#ad3b25;border-radius:50%;padding:6px;transform:rotate(-7deg)}
+.cs-print button{width:100%;color:#0a4244;border-color:#0a4244;margin-top:10px}
+.cs-option{border-top:1px dashed #9dd8d053;flex-wrap:wrap;padding:9px 0}
+.cs-option img{width:clamp(58px,16%,94px);border:3px solid #fff0cf;transform:rotate(-3deg)}
+.cs-option strong,.cs-option small{display:block}
+.cs-option strong{font-size:15px}
+.cs-option div:first-of-type{flex:1;min-width:100px}
+.cs-option div:last-child{display:flex;margin-left:auto;gap:4px;flex-wrap:wrap}
+@media(max-width:440px){.card-share{padding:12px}.cs-option div:last-child{width:100%}.cs-option button{flex:1}}

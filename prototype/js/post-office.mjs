@@ -6,7 +6,7 @@ import { count, has } from './guide.mjs';
 import { icon } from './icons.mjs';
 
 const artURL=[];
-function art(site){
+export function art(site){
   if(!artURL[site]) artURL[site]='data:image/svg+xml;charset=utf-8,'+encodeURIComponent(postcardArt(site));
   return artURL[site];
 }
@@ -48,7 +48,7 @@ async function saveArt(site,again){
   download(blob,`hirono-0${site+1}.png`);
 }
 
-export function postOffice(host,{flags,save,link,chime,after,memoryOnly,onMap,onContinue}){
+export function postOffice(host,{flags,save,link,chime,after,memoryOnly,onMap,onContinue,onChanged,onShare}){
   const plan=()=>decodePlan(flags.reunion);
   const earned=()=>flags.sheets|unpack(flags.trail).done|flags.cards;
   const available=letters.findIndex((_,i)=>has(earned(),i)&&!has(flags.cards,i));
@@ -103,7 +103,7 @@ export function postOffice(host,{flags,save,link,chime,after,memoryOnly,onMap,on
     const date=equal&&prior.date>=todayJST()?prior.date:shiftDate(todayJST(),30);
     const info=letters[site];
     return `<div class="po-form">
-      <small>次の約束　／　${stops[site].name}</small>
+      <small>個人の候補　／　${stops[site].name}</small>
       <h4>${info.reason}</h4>
       <label>どこで話す？<select name="reunion-place">
         <option value="town">洋野町で会う</option>
@@ -154,12 +154,12 @@ export function postOffice(host,{flags,save,link,chime,after,memoryOnly,onMap,on
     if(plan()?.site===site) return reunion(plan());
     if(!has(earned(),site)) return quiz();
     if(!has(flags.cards,site)) return `<small>${stops[site].name}から届いた絵はがき</small>
-      <h4>6つのかけらで景色を復元しよう</h4><p>完成したら、絵はがきに「またね」の消印がつきます。次に一緒にやってみたいことを選ぼう。</p>
+      <h4>6つのかけらで景色を復元しよう</h4><p>完成したら、絵はがきに「${has(flags.reunited,site)?'おかえり':'またね'}」の消印がつきます。次に一緒にやってみたいことを選ぼう。</p>
       <div class="po-actions">${button('play','パズルを始める','po-btn bright')}</div>`;
     return `<small>${seal(site)?'おかえりの消印を獲得':'またねの消印を獲得'}　／　${stops[site].name}</small>
       <h4>${letters[site].reason}</h4>
       <p>${letters[site].visit}</p>
-      <div class="po-actions">${button('edit','次に会う日を決める','po-btn bright')}</div>
+      <div class="po-actions">${button('team','班に絵はがきを見せる','po-btn bright')}${button('edit','個人の候補日を決める')}</div>
       <p class="hint">オンラインでも参加できます。「前と今」を話すと、絵はがきにおかえりの消印がつきます。</p>`;
   }
   function draw(scroll=false){
@@ -191,7 +191,7 @@ export function postOffice(host,{flags,save,link,chime,after,memoryOnly,onMap,on
       if(i!==picked){order=swap(order,picked,i);moves++;chime(440);}
       picked=-1;
       if(solved(order)){
-        save('cards',flags.cards|(1<<site));playing=false;chime(988);
+        save('cards',flags.cards|(1<<site));onChanged();playing=false;chime(988);
         flash=`完成！ ${moves}手で、${stops[site].name}の景色がつながった。`;
         draw(true);return;
       }
@@ -245,6 +245,7 @@ export function postOffice(host,{flags,save,link,chime,after,memoryOnly,onMap,on
       return;
     }
     if(!has(flags.cards,site) && plan()?.site!==site) return;
+    if(key==='team') return onShare(site);
     if(key==='png'){
       try{await saveArt(site,seal(site));}catch{note('保存できませんでした。絵を長押ししてみてください。');}
       return;
@@ -273,13 +274,19 @@ export function postOffice(host,{flags,save,link,chime,after,memoryOnly,onMap,on
       panel.tabIndex=-1;panel.focus({preventScroll:true});panel.scrollIntoView({block:'nearest'});
     }
     if(key==='finish' && comparing && picks.length===2){
-      save('reunited',flags.reunited|(1<<site));save('reunion',0);picks=[];
+      save('reunited',flags.reunited|(1<<site));save('reunion',0);picks=[];onChanged();
       flash=`おかえり！ ${stops[site].name}の消印が変わったよ。`;comparing=false;
       draw(true);chime(1047);
     }
   });
   draw();
-  return {reveal,unlock(i){
+  return {reveal,receive(i){
+    if(!siteOK(i) || has(flags.reunited,i)) return;
+    save('reunited',flags.reunited|(1<<i));
+    save('sheets',flags.sheets|(1<<i));
+    if(!playing && !editing && !comparing) draw();
+    chime(1047);
+  },unlock(i){
     if(!siteOK(i) || has(flags.sheets,i)) return;
     save('sheets',flags.sheets|(1<<i));
     if(!opened && !playing && !editing && !comparing && !plan()){site=i;draw();}

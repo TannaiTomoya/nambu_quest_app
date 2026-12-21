@@ -1,37 +1,61 @@
 import { mountPanel } from './team-panel.mjs';
 
-const key='nambu.live.v1';
+import { mountReunion } from './reunion-panel.mjs';
 const valid=s=>typeof s==='string' && /^[0-9a-f]{32}$/.test(s);
-let lastRoom, previous=[];
-function storedRooms(){
-  try{previous=JSON.parse(sessionStorage.getItem(key+'.back')||'[]').filter(valid);}catch{}
-  return previous;
-}
-function stackRooms(rooms){
-  previous=rooms;
-  try{sessionStorage.setItem(key+'.back',JSON.stringify(rooms));}catch{}
-}
-function remember(room){
-  lastRoom=room;
-  try{if(room) sessionStorage.setItem(key,room);else sessionStorage.removeItem(key);}catch{}
-}
-function resume(){
-  try{lastRoom=sessionStorage.getItem(key);}catch{}
-  return valid(lastRoom)?lastRoom:null;
+// Store only room addresses. The browser supplies each separate HttpOnly cookie.
+export function roomStore(reunion){
+  const key=reunion?'nambu.reunion.v1':'nambu.live.v1';
+  const storage=()=>reunion?localStorage:sessionStorage;
+  let lastRoom,previous=[];
+  function storedRooms(){
+    try{previous=JSON.parse(storage().getItem(key+'.back')||'[]').filter(valid);}catch{}
+    return [...previous];
+  }
+  function stackRooms(rooms){
+    previous=rooms;
+    try{storage().setItem(key+'.back',JSON.stringify(rooms));}catch{}
+  }
+  function remember(room){
+    lastRoom=room;
+    try{if(room) storage().setItem(key,room);else storage().removeItem(key);}catch{}
+  }
+  function resume(){
+    try{lastRoom=storage().getItem(key);}catch{}
+    return valid(lastRoom)?lastRoom:null;
+  }
+  function select(room){
+    const active=resume();
+    const others=storedRooms().filter(r=>r!==room && r!==active);
+    if(active && active!==room) others.push(active);
+    stackRooms(others);
+    remember(room);
+  }
+  function discard(room){
+    const active=resume();
+    const back=storedRooms().filter(r=>r!==room);
+    // Another tab may already have switched teams or processed the same closure.
+    if(active===room) remember(back.pop()||null);
+    stackRooms(back);
+    return resume();
+  }
+  return {storedRooms,select,discard,resume};
 }
 export function takeInvite(){
-  const match=location.hash.match(/^#camp\/join\/([0-9a-f]{32})\/([0-9a-f]{32})$/);
+  const match=location.hash.match(/^#(camp|aftercamp)\/join\/([0-9a-f]{32})\/([0-9a-f]{32})$/);
   if(!match) return null;
   // Keep the invitation out of requests, history, analytics and copied results.
-  history.replaceState(null,'',location.pathname+'#camp');
-  return {room:match[1],invite:match[2]};
+  history.replaceState(null,'',location.pathname+'#'+match[1]);
+  return {room:match[2],invite:match[3],reunion:match[1]==='aftercamp'};
 }
 
-export function startTeam(host,{invitation,getNav,onState,onMission,onAfter,notify}){
+export function startTeam(host,{invitation,getNav=()=>null,onState,onMission,onAfter,notify,reunion=false,onCalendar}){
+  const {storedRooms,select,discard,resume}=roomStore(reunion);
+  const endpoint=reunion?'/reunion':'/team';
+  const route=reunion?'aftercamp':'camp';
   let room=invitation?null:resume(), socket, disposed=false, online=false, busy=false;
   let exiting=false, state=null, mode=invitation?'invite':room?'loading':'idle', sharing=false, error='';
   let retry, deadline, locationExpiry, generation=0, attempts=0, skew=0, sendSkew=0, lastPoint=0;
-  const panel=mountPanel(host,{action});
+  const panel=(reunion?mountReunion:mountPanel)(host,{action});
   const visible=()=>!disposed && !document.hidden && host.isConnected;
   const canSend=()=>online && socket?.readyState===WebSocket.OPEN;
   function render(){
@@ -45,11 +69,12 @@ export function startTeam(host,{invitation,getNav,onState,onMission,onAfter,noti
       else next=Math.min(next,p.location.until);
     }
     if(Number.isFinite(next)) locationExpiry=setTimeout(render,Math.max(0,next-now));
-    const url=state?.leader && state.invite?location.origin+'/#camp/join/'+room+'/'+state.invite:'';
+    const url=state?.leader && state.invite?location.origin+'/#'+route+'/join/'+room+'/'+state.invite:'';
     const nav=getNav();
     const peers=online && visible()?state?.members?.filter(p=>p.id!==state.me && p.location) || []:[];
     nav?.setPeers(peers);
-    panel.update({mode,skew,online,sharing,canShare:!!nav,busy,error,url,state});
+    const other=reunion && !![resume(),...storedRooms()].find(r=>r && r!==room);
+    panel.update({mode,skew,online,sharing,canShare:!!nav,busy,error,url,state,other});
   }
   function show(packet){
     const now=Date.now();
@@ -68,12 +93,19 @@ export function startTeam(host,{invitation,getNav,onState,onMission,onAfter,noti
       }
     }
     clearTimeout(deadline);
-    if(state.expires) deadline=setTimeout(()=>ended('チームの有効時間が終了しました。'),Math.max(0,state.expires-skew-now));
+    // The 180-day lifetime exceeds the signed 32-bit delay supported by browsers.
+    function checkExpiry(){
+      const left=state.expires-skew-Date.now();
+      if(left<=0) ended('チームの有効時間が終了しました。');
+      else deadline=setTimeout(checkExpiry,Math.min(left,86400000));
+    }
+    if(state.expires && state.expires<=now+skew) return ended('チームの有効時間が終了しました。');
+    if(state.expires) checkExpiry();
     onState(mode==='member'?state:null);
     render();
   }
   function sendPoint(point){
-    if(!canSend() || mode!=='member') return;
+    if(reunion || !canSend() || mode!=='member') return;
     if(point && (!sharing || !visible())) return;
     const now=Date.now();
     if(point && now-lastPoint<1500) return;
@@ -98,15 +130,14 @@ export function startTeam(host,{invitation,getNav,onState,onMission,onAfter,noti
   function ended(message=''){
     if(exiting) message='';
     exiting=false;disconnect();clearTimeout(deadline);
-    const back=storedRooms().filter(r=>r!==room);
-    room=back.pop()||null;stackRooms(back);
+    room=discard(room);
     invitation=null;state=null;busy=false;
-    remember(room);mode=message?'ended':'idle';error=message;
+    mode=message?'ended':'idle';error=message;
     onState(null);render();
     if(room && !message){mode='loading';render();connect();}
   }
   async function post(type,data={}){
-    const res=await fetch('/team',{
+    const res=await fetch(endpoint,{
       method:'POST',cache:'no-store',credentials:'same-origin',redirect:'error',
       headers:{'Content-Type':'application/json'},
       body:JSON.stringify({...data,room:type==='apply'?invitation.room:room,type}),
@@ -115,15 +146,21 @@ export function startTeam(host,{invitation,getNav,onState,onMission,onAfter,noti
     if(!res.ok) throw Object.assign(new Error('team'),{status:res.status});
     return res.json();
   }
+  function clearReunion(){
+    if(!reunion || !state) return;
+    clearTimeout(deadline);
+    state=null;mode='loading';onState(null);
+  }
   function offline(){
-    disconnect();busy=false;
-    error='接続を確認中です。位置共有は停止しました。';
+    disconnect();clearReunion();busy=false;
+    error=reunion?'再会班に接続し直しています。':'接続を確認中です。位置共有は停止しました。';
     render();
     if(room && visible()) retry=setTimeout(connect,Math.min(15000,1000*2**Math.min(4,attempts++)));
   }
   async function connect(){
-    if(!room || !visible() || navigator.onLine===false) return;
-    disconnect();
+    if(!room || !visible()) return;
+    if(navigator.onLine===false) return offline();
+    disconnect();clearReunion();render();
     const turn=generation;
     try{
       const started=Date.now();
@@ -132,7 +169,7 @@ export function startTeam(host,{invitation,getNav,onState,onMission,onAfter,noti
       skew=packet.now-started;
       sendSkew=packet.now-Date.now();
       error='';show(packet);
-      const url=new URL('/team',location.origin);
+      const url=new URL(endpoint,location.origin);
       url.protocol=location.protocol==='https:'?'wss:':'ws:';
       url.searchParams.set('room',room);
       const ws=socket=new WebSocket(url);
@@ -166,11 +203,7 @@ export function startTeam(host,{invitation,getNav,onState,onMission,onAfter,noti
       if(disposed || turn!==generation) return false;
       if(reply.ended){ended();return true;}
       if(type==='apply' || type==='create'){
-        const previousRoom=resume();
-        if(previousRoom && previousRoom!==reply.room){
-          stackRooms([...storedRooms().filter(r=>r!==previousRoom && r!==reply.room),previousRoom]);
-        }
-        room=reply.room;remember(room);invitation=null;error='';mode='loading';
+        room=reply.room;select(room);invitation=null;error='';mode='loading';
         connect();
       }else if(!online && reply.state) show(reply);
       return true;
@@ -179,16 +212,45 @@ export function startTeam(host,{invitation,getNav,onState,onMission,onAfter,noti
       if([401,404].includes(err.status)){
         if(type==='apply'){
           error='招待が無効か、期限切れです。代表の最新のQRを読み取ってください。';
+        }else if(reunion && err.status===404 && ['vote','finalize','retract','pick','present','reopen'].includes(type)){
+          error='この候補かミッションは終了しました。最新の状態を確認してください。';
+          connect();
         }else if(['kick','approve','reject'].includes(type)){
           error='申請またはメンバーが見つかりません。';
         }else{ended('参加期限が切れたか、チームが終了しました。');return false;}
       }else error=({400:'入力を確認してください。ニックネームには絵文字や特殊な記号を使わずお試しください。',403:'この操作は許可されていません。',422:'答えをもう一度確かめよう。'})[err.status]||'送信できませんでした。通信を確認してもう一度お試しください。';
+      if(err.status===400 && ['suggest','finalize'].includes(type)) error='再会班の期限内でこれからの日時を選んでください。';
       render();
-      if(type==='solve'||type==='stamp') notify(error);
+      if(type==='solve'||type==='stamp'||type==='card') notify(error);
       return false;
     }
   }
   async function action(type,data={}){
+    if(type==='calendar' && reunion){
+      if(!canSend() || !state?.fixed) return notify('再接続してから保存してください。');
+      // Revalidate current membership and the round before exporting a schedule.
+      const turn=generation,round=state.fixed.id;
+      try{
+        const packet=await post('status');
+        if(visible() && turn===generation && packet.state?.fixed?.id===round && state?.fixed?.id===round)
+          return onCalendar(packet.state);
+      }catch{}
+      notify('確定した予定を確認できません。再接続してください。');
+      return;
+    }
+    if(reunion && (type==='another' || type==='switch')){
+      if(busy || !state) return;
+      const other=[...storedRooms(),resume()].find(r=>r && r!==room);
+      if(type==='switch' && !other) return;
+      disconnect();clearReunion();error='';
+      if(type==='switch'){
+        room=other;select(room);render();connect();
+      }else{
+        room=null;mode='new';render();
+      }
+      host.scrollIntoView({block:'start'});
+      return;
+    }
     if(type==='mission') return onMission();
     if(type==='after') return onAfter();
     if(type==='cancel'){
@@ -209,12 +271,13 @@ export function startTeam(host,{invitation,getNav,onState,onMission,onAfter,noti
     exiting=['close','withdraw','leave'].includes(type);
     if(exiting) getNav()?.setSharing(false);
     error='';busy=true;render();
-    await send(type,data);
+    const ok=await send(type,data);
     exiting=false;busy=false;render();
+    return ok;
   }
   function pause(){
     if(!room) return;
-    disconnect();busy=false;render();
+    disconnect();clearReunion();busy=false;render();
   }
   function resumeView(){if(visible() && room && !socket) connect();}
   function visibility(){if(document.hidden) pause(); else resumeView();}
@@ -228,6 +291,7 @@ export function startTeam(host,{invitation,getNav,onState,onMission,onAfter,noti
   if(invitation) host.scrollIntoView({block:'start'});
   return {
     send,sendPoint,shareEnd,render,
+    card:(site,stamp)=>mode==='member' && canSend()?action('card',{site,stamp}):false,
     dispose(){
       disconnect();disposed=true;clearTimeout(deadline);clearTimeout(locationExpiry);
       window.removeEventListener('offline',lostNetwork);

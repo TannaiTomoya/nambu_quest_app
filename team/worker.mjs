@@ -80,13 +80,17 @@ export class QuestRoom extends DurableObject {
     const input=socket?null:await request.json();
     const now=Date.now();
     this.sweep(now);
-    const cookie=(value,seconds)=>`__Secure-nambu-${key}=${value}; Path=/team; Max-Age=${seconds}; Secure; HttpOnly; SameSite=Strict`;
+    const reunion=request.headers.get('X-Reunion')==='1';
+    const prefix=reunion?'__Secure-reunion-':'__Secure-nambu-';
+    const path=reunion?'/reunion':'/team';
+    const cookie=(value,seconds)=>`${prefix}${key}=${value}; Path=${path}; Max-Age=${seconds}; Secure; HttpOnly; SameSite=Strict`;
     try{
       const type=input?.type;
+      if(this.room && !!this.room.reunion!==reunion) throw new Denied(404);
       let me;
       if(type==='create'){
         if(this.room) throw new Denied(404);
-        const created=create(input,now);
+        const created=create(input,now,reunion);
         this.room=created.room;me=created.member;
       }else if(type==='apply'){
         me=apply(this.room,secret,input,now);
@@ -110,7 +114,8 @@ export class QuestRoom extends DurableObject {
       if(['leave','withdraw','close'].includes(type)) return reply({ended:true},200,cookie('',0));
       const issued=type==='create'||type==='apply';
       return reply({room:key,state:project(this.room,me.id,now,this.connected(),this.positions),now},200,
-        issued?cookie(me.secret,43200):undefined);
+        // The cookie must not disclose the room's remaining lifetime to applicants.
+        issued?cookie(me.secret,reunion?180*86400:43200):undefined);
     }catch(error){
       if(error instanceof Denied) return reply({error:error.status},error.status);
       throw error;

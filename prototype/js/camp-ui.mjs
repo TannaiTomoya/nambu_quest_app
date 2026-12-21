@@ -1,11 +1,13 @@
 import { talkCards, mountTalkCards } from './talk-cards.mjs';
+import { cardShare } from './card-share.mjs';
+import { letters } from './return-trip.mjs';
 import { postOffice } from './post-office.mjs';
 import { startTeam } from './team-client.mjs';
 import { mountRelay } from './relay.mjs';
 import { move, progress, isCoop, hosts, returnLine } from './expedition.mjs';
 import { icon } from './icons.mjs';
 import { has, count } from './guide.mjs';
-import { todayJST, createICS } from './camp-calendar.mjs';
+import { todayJST, createICS, groupEvent } from './camp-calendar.mjs';
 import {
   hubs, themes, stops, unpack, pack, campReport, dayCode, endFromCode,
   schedule, monthlyTask, completeMonth
@@ -129,7 +131,7 @@ export function campScreens({flags, save, setCleanup, renderPage, btn, link, sho
     <p>岸辺、車道、立入禁止区域に入らないでください。強い揺れ、長い揺れ、津波警報・注意報のときは遊びをやめて、海を離れ高台へ避難してください。荒天や休館のときは会場で記事を使えます。</p>
     <p>交流は任意です。受け入れの約束がある施設やお店ではありません。相手の同意を得て、忙しい方には声をかけず、撮影や連絡先の収集も控えましょう。見学・購入や位置情報の利用は達成条件に含みません。</p>
     <div class="camp-links">${link(hubs.access,'会場へのアクセス')}${link(hubs.rail,'JR東日本')}${link(hubs.alerts,'気象庁')}${link(hubs.disaster,'洋野町防災マップ')}</div></details>`;
-  const privacy=()=>`<p class="camp-privacy">${memoryOnly()?'この環境では、ページを閉じると進捗が消える場合があります。':'個人の手帳はこのブラウザに残り、共用者にも見えます。QRチームでは参加後の進捗と印を仲間と共有します。'} 絵はがきの進捗と再会の候補はこの端末だけに記録します。氏名・会話の内容・連絡先は入力不要です。ゲーム内の自己チェックで、主催者への報告はありません。</p>`;
+  const privacy=()=>`<p class="camp-privacy">${memoryOnly()?'この環境では、ページを閉じると進捗が消える場合があります。':'個人の手帳はこのブラウザに残り、共用者にも見えます。QRチームでは参加後の進捗と印を仲間と共有します。'} 個人の候補日とパズルは端末に保存します。自分で選んだ絵と消印はその班だけに届きます。再会班では出欠・提案・札・発表状況を共有し、位置は共有しません。共用端末での参加は避けてください。氏名・会話の内容・連絡先は入力不要です。ゲーム内の自己チェックで、主催者への報告はありません。</p>`;
 
   function scene(after,invitation=null,destination){
     const route=after?'aftercamp':'camp';
@@ -145,7 +147,9 @@ export function campScreens({flags, save, setCleanup, renderPage, btn, link, sho
           ${btn('camp',icon('map')+'合宿中の町巡り',after?'':'active')}
           ${btn('aftercamp',icon('people')+'合宿のあと',after?'active':'')}
         </nav>
-        ${after?'':`<div class="team-panel" tabindex="-1"></div><div class="camp-play"></div>
+        <div class="${after?'reunion-panel':'team-panel'}" tabindex="-1"></div>
+        <section class="card-share" tabindex="-1" aria-label="班の絵はがき" hidden></section>
+        ${after?'':`<div class="camp-play"></div>
         <section tabindex="-1" class="camp-nav" aria-label="現在地と各地点の経路"><p>地図を読み込み中…</p></section>
         <dialog class="host-meet" aria-labelledby="meet-title"></dialog>`}
         <section class="post-office" tabindex="-1" aria-label="またね絵はがき"></section>
@@ -155,8 +159,34 @@ export function campScreens({flags, save, setCleanup, renderPage, btn, link, sho
     root=document.getElementById('camp-area');
     root.querySelector('nav .active').setAttribute('aria-current','page');
     root.addEventListener('click',handle);
+    const gallery=root.querySelector('.card-share');
+    const sharing=cardShare(gallery,{
+      flags,after,notify:notice,send:(i,value)=>team?.card(i,value),reveal:i=>office.reveal(i),
+      propose(i){
+        const form=root.querySelector('.rn-planner');
+        if(!form) return;
+        root.querySelector('.rn-shell').open=true;
+        form.open=true;
+        form.querySelector('[name=site]').value=String(i);
+        form.querySelector('[name=date]').focus({preventScroll:true});
+        form.scrollIntoView({block:'center'});
+      }
+    });
     office=postOffice(root.querySelector('.post-office'),{
       flags,save,link,chime,after,memoryOnly,
+      onChanged:()=>sharing.update(),
+      onShare(i){
+        const option=gallery.querySelectorAll('.cs-option')[i];
+        if(option){
+          const button=option.querySelector('button');
+          button.focus({preventScroll:true});button.scrollIntoView({block:'center'});return;
+        }
+        const panel=root.querySelector(after?'.reunion-panel':'.team-panel');
+        const details=panel.querySelector('details');
+        if(details) details.open=true;
+        focusBoard(after?'.reunion-panel':'.team-panel');
+        notice('班に参加してから、見せたい一枚を選ぼう');
+      },
       onContinue:()=>focusBoard(after?'.planner':'.camp-panel'),
       onMap:i=>{
         if(after){
@@ -170,11 +200,22 @@ export function campScreens({flags, save, setCleanup, renderPage, btn, link, sho
     if(after){
       root.addEventListener('input',e=>{if(e.target.id==='camp-date') dateEdited();});
       drawAfter();
+      team=startTeam(root.querySelector('.reunion-panel'),{
+        invitation,reunion:true,notify:notice,onCalendar:downloadTeam,
+        onState(state){
+          const round=state?.fixed;
+          if(round?.cleared && round.players.includes(state.me)){
+            office.receive(state.proposals.find(p=>p.id===round.proposal).site);
+          }
+          sharing.update(state);
+        }
+      });
+      setCleanup(()=>{team?.dispose();team=undefined;});
     } else {
       drawTrail();
       mountMap();
       team=startTeam(root.querySelector('.team-panel'),{
-        invitation,getNav:()=>nav,onState:teamState,onMission:()=>focusBoard('.camp-panel'),
+        invitation,getNav:()=>nav,onState:state=>{teamState(state);sharing.update(state);},onMission:()=>focusBoard('.camp-panel'),
         onAfter:()=>scene(true),notify:notice
       });
     }
@@ -444,6 +485,7 @@ export function campScreens({flags, save, setCleanup, renderPage, btn, link, sho
     root.querySelector('.camp-error').textContent=end && changed?'変更した日付は「日程を設定」で反映してください。':'';
   }
   function scheduleForm(e){
+    if(e.target.id!=='end-form') return;
     e.preventDefault();
     try{
       const iso=root.querySelector('#camp-date').value;
@@ -457,9 +499,17 @@ export function campScreens({flags, save, setCleanup, renderPage, btn, link, sho
   function download(){
     const end=endFromCode(flags.campDate);
     if(!end || end!==root.querySelector('#camp-date').value) return dateEdited();
-    const url=URL.createObjectURL(new Blob([createICS(end)],{type:'text/calendar;charset=utf-8'}));
+    saveCalendar(createICS(end),'hirono-'+end);
+  }
+  function downloadTeam(state){
+    const plan=state.proposals.find(p=>p.id===state.fixed.proposal);
+    const letter=letters[plan.site];
+    saveCalendar(groupEvent(plan,stops[plan.site].name,plan.remote?letter.remote:letter.action),'hirono-team-'+plan.date);
+  }
+  function saveCalendar(data,name){
+    const url=URL.createObjectURL(new Blob([data],{type:'text/calendar;charset=utf-8'}));
     const a=document.createElement('a');
-    a.href=url; a.download='hirono-'+end+'.ics';
+    a.href=url; a.download=name+'.ics';
     root.append(a); a.click(); a.remove();
     setTimeout(()=>URL.revokeObjectURL(url),30000);
   }
@@ -527,6 +577,6 @@ export function campScreens({flags, save, setCleanup, renderPage, btn, link, sho
   return {
     camp(invitation){ preferredStop=undefined; relayAction=undefined; pendingTheme=undefined; selected=nextStop(trail()); mode='talk'; scene(false,invitation); },
     resumeCamp(){ scene(false); focusBoard('.camp-panel'); },
-    aftercamp(){ scene(true); }
+    aftercamp(invitation){ scene(true,invitation); }
   };
 }

@@ -20,7 +20,14 @@ function participant(input,waiting){
   return {id:token(),secret:token()+token(),code:token().slice(0,6).toUpperCase(),name,
     waiting,done:0,talked:0,visits:0,stage:-1,reported:false};
 }
-export function create(data,now){
+export function create(data,now,reunion=false){
+  if(reunion){
+    only(data,'name');
+    const member=participant(data.name,false);
+    const room={reunion:true,leader:member.id,expires:now+180*24*hour,invite:token(),
+      inviteUntil:now+invitationLife,people:[member],proposals:[],fixed:null};
+    return {room,member};
+  }
   only(data,'name','theme');
   requireThat(indexIn(data.theme,0,2),400);
   const member=participant(data.name,false);
@@ -73,7 +80,10 @@ export function project(room,id,now,online=new Set(),positions=new Map()){
   const self=actor(room,id,now);
   if(self.waiting) return {status:'waiting',me:id,name:self.name,code:self.code};
   const leader=id===room.leader;
-  const view={status:'member',me:id,name:self.name,leader,theme:room.theme,expires:room.expires,
+  const view=room.reunion?
+    {status:'member',me:id,name:self.name,leader,expires:room.expires,members:[],
+      proposals:structuredClone(room.proposals),fixed:roundView(room.fixed,id)}:
+    {status:'member',me:id,name:self.name,leader,theme:room.theme,expires:room.expires,
     ...score(room),members:[]};
   if(leader){
     view.invite=now<room.inviteUntil?room.invite:null;
@@ -83,9 +93,11 @@ export function project(room,id,now,online=new Set(),positions=new Map()){
   for(const p of room.people){
     if(p.waiting) continue;
     const {id,name,done,visits,stage,reported}=p;
+    const art=p.cards && Object.keys(p.cards).length?{cards:{...p.cards}}:{};
+    if(room.reunion){view.members.push({id,name,...art});continue;}
     const loc=positions.get(id);
     const location=online.has(id) && loc && now<loc.until?{lat:loc.lat,lng:loc.lng,until:loc.until}:null;
-    view.members.push({id,name,done,visits,stage,reported,online:online.has(id),location});
+    view.members.push({id,name,...art,done,visits,stage,reported,online:online.has(id),location});
     if(p===self) view.talked=p.talked;
   }
   return view;
@@ -94,7 +106,10 @@ export function project(room,id,now,online=new Set(),positions=new Map()){
 export function change(room,id,data,now){
   const p=actor(room,id,now);
   const type=data.type;
-  const remove=person=>{room.people=room.people.filter(m=>m!==person);};
+  const remove=person=>{
+    if(room.reunion && !person.waiting) forget(room,person.id);
+    room.people=room.people.filter(m=>m!==person);
+  };
   if(type==='withdraw'){
     requireThat(p.waiting);
     only(data); remove(p); return;
@@ -118,6 +133,15 @@ export function change(room,id,data,now){
   if(type==='leave'){
     only(data);requireThat(p.id!==room.leader);remove(p);return;
   }
+  if(type==='card'){
+    only(data,'site','stamp');
+    requireThat(indexIn(data.site,0,2) && ['plain','again',null].includes(data.stamp),400);
+    p.cards??={};
+    if(data.stamp===null) delete p.cards[data.site];
+    else p.cards[data.site]=data.stamp;
+    return;
+  }
+  if(room.reunion) return coordinate(room,p.id,data,now);
   if(type==='stage'){
     only(data,'stage');requireThat(indexIn(data.stage,-1,3),400);p.stage=data.stage;return;
   }
@@ -148,6 +172,7 @@ export function change(room,id,data,now){
 export function position(room,id,data,now){
   const p=actor(room,id,now);
   requireThat(!p.waiting);
+  requireThat(!room.reunion);
   requireThat(data && data.type==='point');
   only(data,'lat','lng','at');
   if(data.lat===null && data.lng===null) return null;
@@ -156,4 +181,94 @@ export function position(room,id,data,now){
     now-data.at<locationLife && data.at<=now+5000,400);
   return {lat:Math.round(data.lat*1e4)/1e4,lng:Math.round(data.lng*1e4)/1e4,
     until:Math.min(now,data.at)+locationLife};
+}
+
+// A round is a snapshot of the yes votes. No other member's choice leaves
+// the room before every participant has made their own choice.
+function roundView(round,id){
+  if(!round) return null;
+  const {players,picks,reported}=round;
+  const picked=players.filter(key=>Object.hasOwn(picks,key));
+  const revealed=picked.length===players.length;
+  const visible=revealed?{...picks}:picked.includes(id)?{[id]:picks[id]}:{};
+  return {id:round.id,proposal:round.proposal,players:[...players],picks:visible,picked,
+    reported:[...reported],revealed,cleared:revealed && players.every(key=>reported.includes(key))};
+}
+function forget(room,id){
+  const round=room.fixed;
+  if(round){
+    delete round.picks[id];
+    round.players=round.players.filter(key=>key!==id);
+    round.reported=round.reported.filter(key=>key!==id);
+    if(round.players.length<2) room.fixed=null;
+  }
+  for(const plan of room.proposals){
+    delete plan.votes[id];
+    if(plan.author===id) plan.author=null;
+  }
+  room.proposals=room.proposals.filter(plan=>plan.author || plan.id===room.fixed?.proposal);
+}
+function checkTime({date,time},now,expires){
+  requireThat(typeof date==='string' && /^\d{4}-\d\d-\d\d$/.test(date) &&
+    typeof time==='string' && /^([01]\d|2[0-3]):[0-5]\d$/.test(time),400);
+  const local=Date.parse(date+'T'+time+':00Z');
+  const start=local-9*hour;
+  requireThat(start>now && start<expires && new Date(local).toISOString().startsWith(date+'T'),400);
+}
+function coordinate(room,id,data,now){
+  const {type}=data;
+  const round=room.fixed;
+  if(type==='reopen' || type==='pick' || type==='present'){
+    requireThat(round);
+    requireThat(round.id===data.round,404);
+    if(type==='reopen'){
+      only(data,'round');
+      requireThat(id===room.leader);
+      room.fixed=null;
+      room.proposals=room.proposals.filter(plan=>plan.author);
+      return;
+    }
+    requireThat(round.players.includes(id));
+    if(type==='pick'){
+      only(data,'round','pick');
+      requireThat(!Object.hasOwn(round.picks,id));
+      requireThat(indexIn(data.pick,0,2),400);
+      round.picks[id]=data.pick;
+    }else{
+      only(data,'round');
+      requireThat(roundView(round,id).revealed && !round.reported.includes(id));
+      round.reported.push(id);
+    }
+    return;
+  }
+  requireThat(!round);
+  if(type==='suggest'){
+    only(data,'site','date','time','remote');
+    const {site,date,time,remote}=data;
+    requireThat(indexIn(site,0,2) && typeof remote==='boolean',400);
+    checkTime(data,now,room.expires);
+    room.proposals.push({id:token(),author:id,site,date,time,remote,votes:{}});
+    return;
+  }
+  requireThat(['retract','vote','finalize'].includes(type));
+  const plan=room.proposals.find(candidate=>candidate.id===data.id);
+  requireThat(plan,404);
+  if(type==='vote'){
+    only(data,'id','vote');
+    requireThat(['yes','maybe','no',null].includes(data.vote),400);
+    if(data.vote===null) delete plan.votes[id];
+    else plan.votes[id]=data.vote;
+    return;
+  }
+  only(data,'id');
+  if(type==='retract'){
+    requireThat(id===plan.author);
+    room.proposals=room.proposals.filter(candidate=>candidate!==plan);
+    return;
+  }
+  requireThat(id===room.leader);
+  const players=room.people.filter(p=>!p.waiting && plan.votes[p.id]==='yes').map(p=>p.id);
+  requireThat(players.length>=2);
+  checkTime(plan,now,room.expires);
+  room.fixed={id:token(),proposal:plan.id,players,picks:{},reported:[]};
 }

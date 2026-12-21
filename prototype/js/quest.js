@@ -32,7 +32,7 @@ function save(key, value) {
 const earn = (key,i) => save(key, flags[key] | (1 << i));
 const rank = () => titleFor(flags.wins,flags.answers,flags.actions);
 const analyticsReady = loadGameConfig().then(data=>{
-  ANALYTICS.init({config_version:data.config_version, game_version:'2.4.0', features:data.features});
+  ANALYTICS.init({config_version:data.config_version, game_version:'2.5.0', features:data.features});
   return true;
 }).catch(()=>false);
 
@@ -321,8 +321,10 @@ function help(){
       ${link('https://tannai.works/mv/kono-omosa-wo','六号の物語を描いたMV「この重さを」')}　<a class="source" href="about/">制作の背景</a></details>
     <details><summary>またね絵はがきと再会の約束</summary>
       <p>まち巡りで話題を選び、仲間と一言ずつ交換しよう。相手の都合が悪い時は町の資料を使えます。各地点の課題を終えると6枚の絵合わせに挑戦できます。「合宿のあと」から町の物語の謎を解いて始めても大丈夫。</p>
-      <p>絵はがきが完成したら再会の候補日を決め、次は何が変わったか話してみよう。絵はがきと達成の印、候補日と行き先はこのブラウザにだけ保存されます。共用の端末では「候補を消す」を使ってください。画像には創作の風景と決まった言葉だけが入ります。</p>
-      <div class="flow-links">${btn('aftercamp','絵はがき帳へ','plain')}</div></details>
+      <p>絵はがきが完成したら再会の候補日を決め、次は何が変わったか話してみよう。個人の候補日はこのブラウザに保存します。町巡り班と再会班には自分で選んだ絵はがきと消印だけを見せられます。共用の端末では「候補を消す」を使ってください。画像には創作の風景と決まった言葉だけが入ります。</p>
+      <p>「合宿のあと」で再会班を作り、10分間有効のQRかリンクで仲間を招待。確認コードを照合して代表が承認します。全員が候補を出せます。参加可が2人以上の案を代表が確定したら予定を保存。参加者が全員札を選ぶと一斉に公開され、全員が発表すると達成です。</p>
+      <p>町巡り班の位置や名簿は引き継ぎません。再会班の中でニックネーム・日程・回答・進捗を共有します。退出・除外で本人分を、解散か作成180日後に全員分を削除します。再開には同じブラウザのCookieと保存データが必要です。共有端末の利用は避けてください。</p>
+      <div class="flow-links">${btn('aftercamp','再会班と絵はがき帳へ','plain')}</div></details>
     <details><summary>ヒロノット発の協力プレイ</summary>
       <p>各自のスマホで遊ぶときは「QRでチームを作る」を開きます。仲間はスマホのカメラでQRを読み、確認コードを代表に見せて承認を受けます。全員が1問以上、班で2地点以上の暗号を解き、全員が発表するとクリアです。位置の共有は任意です。</p>
       <p>通信せずに遊ぶときは「チームで協力」を選び、同じテーマとスポットで話を聞くか資料を読みます。聞き手が3語を伝え、解き手が対応する数字を見つけましょう。1台なら交代で、2台ならそれぞれ答えを入力します。別のブラウザへの進捗の自動同期はありません。2か所以上で協力印を集め、拠点で発表すると達成です。</p>
@@ -363,7 +365,8 @@ document.addEventListener('keydown',e=>{
 });
 function openAnchor(){
   const invitation=takeInvite();
-  if(invitation) routes.camp(invitation);
+  if(invitation?.reunion) routes.aftercamp(invitation);
+  else if(invitation) routes.camp(invitation);
   else if(location.hash==='#camp') routes.camp();
   else if(location.hash==='#aftercamp') routes.aftercamp();
   else if(page==='camp'||page==='aftercamp') routes.home();
