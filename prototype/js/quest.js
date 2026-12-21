@@ -19,6 +19,7 @@ function readFlag(key, cap) {
   return 0;
 }
 const flags = {
+  sheets:readFlag('sheets',7), cards:readFlag('cards',7), reunited:readFlag('reunited',7), reunion:readFlag('reunion',999812316),
   relay:readFlag('relay',31), trail:readFlag('trail',511), follow:readFlag('follow',7), campDate:readFlag('campDate',99981231),
   months:readFlag('months',99999), lastMonth:readFlag('lastMonth',999912),
   visits:readFlag('visits',15), wins:readFlag('wins',7), answers:readFlag('answers',(1<<lessons.length)-1),
@@ -31,7 +32,7 @@ function save(key, value) {
 const earn = (key,i) => save(key, flags[key] | (1 << i));
 const rank = () => titleFor(flags.wins,flags.answers,flags.actions);
 const analyticsReady = loadGameConfig().then(data=>{
-  ANALYTICS.init({config_version:data.config_version, game_version:'2.3.0', features:data.features});
+  ANALYTICS.init({config_version:data.config_version, game_version:'2.4.0', features:data.features});
   return true;
 }).catch(()=>false);
 
@@ -235,7 +236,10 @@ function logbook(){
     <p class="hint">現地での測位は任意です。称号はどこからでも獲得できます。</p>
     ${stamps(spots,flags.visits,'map')}<div class="flow-links">${btn('map','まち歩きへ')}</div></section>
     ${row('camp','map','洋野まち巡りクエスト',(flags.relay&8?flags.relay&16:flags.trail&256)?(flags.relay&8?'チームで町巡りを達成！':'ヒロノットで振り返りを達成！'):'ヒロノットから、町の人に会いに。')}
-    ${row('aftercamp','people','合宿後の約束　'+count(flags.follow)+' / 3','月替わりの活動　'+flags.months+'か月')}
+    <section class="sheet"><h3>またね絵はがき　${count(flags.cards)} / 3</h3>
+    ${stamps(['駅前','食卓','海辺'],flags.cards,'seal')}
+    <p class="hint">おかえりの消印　${count(flags.reunited&flags.cards)} / 3　・　月替わりの活動　${flags.months}か月</p>
+    <div class="flow-links">${btn('aftercamp',flags.reunion?'再会の候補を見る':'絵はがきと合宿後の約束　'+count(flags.follow)+' / 3')}</div></section>
     ${row('town','people','洋野とつながる　'+count(flags.actions)+' / 4','町の人の話を読み、次の一歩を選ぼう。')}
     ${row('book','book','海の図鑑　'+count(flags.answers)+' / 9','正解した謎にはチェックがつきます。')}
     <p class="fine">${memoryOnly?'この環境ではページを閉じると進捗が消える場合があります。':'進捗はこのブラウザにだけ残ります。共用端末では次に使う人にも見えます。'} 協会や自治体の証明書ではありません。</p></div>`);
@@ -315,6 +319,10 @@ function help(){
       <p>「六号」は創作の潜水士。イラストはAI生成で、調査内容や時間、装備はゲーム用の表現です。潜水の手順や実在の沈船の位置を示すものではありません。</p>
       <p>歴史や設備は図鑑の各回答にある出典を確認してください。関係機関による監修や公式認定は受けていません。</p>
       ${link('https://tannai.works/mv/kono-omosa-wo','六号の物語を描いたMV「この重さを」')}　<a class="source" href="about/">制作の背景</a></details>
+    <details><summary>またね絵はがきと再会の約束</summary>
+      <p>まち巡りで話題を選び、仲間と一言ずつ交換しよう。相手の都合が悪い時は町の資料を使えます。各地点の課題を終えると6枚の絵合わせに挑戦できます。「合宿のあと」から町の物語の謎を解いて始めても大丈夫。</p>
+      <p>絵はがきが完成したら再会の候補日を決め、次は何が変わったか話してみよう。絵はがきと達成の印、候補日と行き先はこのブラウザにだけ保存されます。共用の端末では「候補を消す」を使ってください。画像には創作の風景と決まった言葉だけが入ります。</p>
+      <div class="flow-links">${btn('aftercamp','絵はがき帳へ','plain')}</div></details>
     <details><summary>ヒロノット発の協力プレイ</summary>
       <p>各自のスマホで遊ぶときは「QRでチームを作る」を開きます。仲間はスマホのカメラでQRを読み、確認コードを代表に見せて承認を受けます。全員が1問以上、班で2地点以上の暗号を解き、全員が発表するとクリアです。位置の共有は任意です。</p>
       <p>通信せずに遊ぶときは「チームで協力」を選び、同じテーマとスポットで話を聞くか資料を読みます。聞き手が3語を伝え、解き手が対応する数字を見つけましょう。1台なら交代で、2台ならそれぞれ答えを入力します。別のブラウザへの進捗の自動同期はありません。2か所以上で協力印を集め、拠点で発表すると達成です。</p>

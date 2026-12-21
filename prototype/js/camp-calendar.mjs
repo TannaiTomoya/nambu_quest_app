@@ -85,3 +85,17 @@ export function createICS(endDate, now = Date.now()) {
   }
   return [...lines, 'END:VCALENDAR', ''].map(fold).join('\r\n');
 }
+
+// A separate, optional reunion on a date chosen by the player. No member data or invitation URL.
+export function singleEvent({id,date,title,detail},now=Date.now()){
+  const start=shiftDate(date,0).replaceAll('-','');
+  const end=shiftDate(date,1).replaceAll('-','');
+  const stamp=new Date(now).toISOString().replace(/[-:]/g,'').replace(/\.\d{3}Z$/,'Z');
+  return [
+    'BEGIN:VCALENDAR','VERSION:2.0','PRODID:-//Nambu Moguri//Hirono Reunion//JA',
+    'BEGIN:VEVENT',`UID:${text(id)}-${start}@nambu-moguri.com`,`DTSTAMP:${stamp}`,
+    `DTSTART;VALUE=DATE:${start}`,`DTEND;VALUE=DATE:${end}`,'TRANSP:TRANSPARENT',
+    `SUMMARY:${text(title)}`,`DESCRIPTION:${text(detail+'\n'+gameUrl)}`,`URL:${gameUrl}`,
+    'END:VEVENT','END:VCALENDAR',''
+  ].map(fold).join('\r\n');
+}

@@ -1,3 +1,5 @@
+import { talkCards, mountTalkCards } from './talk-cards.mjs';
+import { postOffice } from './post-office.mjs';
 import { startTeam } from './team-client.mjs';
 import { mountRelay } from './relay.mjs';
 import { move, progress, isCoop, hosts, returnLine } from './expedition.mjs';
@@ -14,7 +16,7 @@ const resources=[
   ['洋野町の催しを探す',hubs.events,'洋野町で気になる催しを見つけたよ。次に一緒に行けそうな日を相談しない？'],
   ['ヒロノットの利用案内',hubs.base,'また洋野町の話をしよう。ヒロノットで集まるか、オンラインで町の近況を一緒に読むのはどう？　都合のいい日を二つ教えてね。']
 ];
-const talkIntro='こんにちは。洋野町スパルタキャンプで、町のことを学んでいます。今、ひとつだけ伺ってもいいですか？';
+
 const act=(key,label,cls='plain',extra='')=>`<button type="button" class="${cls}" data-camp="${key}" ${extra}>${label}</button>`;
 const smallDate=iso=>iso.split('-').map(Number).join('/');
 const cardHead=(n,title)=>`<p class="camp-label">${n}</p><h3>${title}</h3>`;
@@ -24,7 +26,11 @@ const check=icon('check');
 export function campScreens({flags, save, setCleanup, renderPage, btn, link, showMap, chime, notice, memoryOnly}){
   let selected=-1, mode='talk', current, root, pendingTheme, displayedMonth, draftDate;
   let nav, arrival=-1, relayAction, preferredStop;
-  let team,live;
+  let team,live,office,previewStop;
+  function personalCards(self){
+    // QR progress belongs to this player only. Never copy the team's aggregate into the personal book.
+    for(let i=0;i<3;i++) if(has(self.done,i)) office?.unlock(i);
+  }
   const me=state=>state?.members.find(p=>p.id===state.me);
   const coop=()=>!!live || isCoop(flags.relay);
   const raw=()=>live?{theme:live.theme,done:me(live).done,talked:live.talked,returned:live.cleared}:unpack(flags.trail);
@@ -33,11 +39,13 @@ export function campScreens({flags, save, setCleanup, renderPage, btn, link, sho
   function teamState(next){
     const old=live;
     live=next;
+    if(next && (old?.me!==next.me || me(next).done!==me(old).done)) personalCards(me(next));
     if(next?.me!==old?.me){
       relayAction=undefined;pendingTheme=undefined;arrival=-1;mode='talk';
       const self=me(next);
       selected=self && self.stage>=0?self.stage:nextStop(trail());
-      if(selected>=0) nav?.select(selected);
+      // An itinerary preview changes the map only. Never send its destination as a team stage.
+      if(previewStop===undefined && selected>=0) nav?.select(selected);
       drawTrail();
       if(next && self.stage!==selected) team?.send('stage',{stage:selected});
       return;
@@ -94,8 +102,9 @@ export function campScreens({flags, save, setCleanup, renderPage, btn, link, sho
     import('../dist/camp-nav.js').then(({mountNavigator})=>{
       if(cancelled) return;
       nav=mountNavigator(host,{
-        target:selected<0?0:selected,
+        target:previewStop??(selected<0?0:selected),
         onChoose(i,scroll){
+          previewStop=undefined;
           const s=trail();
           if(s.theme<0){
             preferredStop=i<3?i:undefined;
@@ -120,11 +129,12 @@ export function campScreens({flags, save, setCleanup, renderPage, btn, link, sho
     <p>岸辺、車道、立入禁止区域に入らないでください。強い揺れ、長い揺れ、津波警報・注意報のときは遊びをやめて、海を離れ高台へ避難してください。荒天や休館のときは会場で記事を使えます。</p>
     <p>交流は任意です。受け入れの約束がある施設やお店ではありません。相手の同意を得て、忙しい方には声をかけず、撮影や連絡先の収集も控えましょう。見学・購入や位置情報の利用は達成条件に含みません。</p>
     <div class="camp-links">${link(hubs.access,'会場へのアクセス')}${link(hubs.rail,'JR東日本')}${link(hubs.alerts,'気象庁')}${link(hubs.disaster,'洋野町防災マップ')}</div></details>`;
-  const privacy=()=>`<p class="camp-privacy">${memoryOnly()?'この環境では、ページを閉じると進捗が消える場合があります。':'個人の手帳はこのブラウザに残り、共用者にも見えます。QRチームでは参加後の進捗と印を仲間と共有します。'} 氏名・会話の内容・連絡先は入力不要です。ゲーム内の自己チェックで、主催者への報告はありません。</p>`;
+  const privacy=()=>`<p class="camp-privacy">${memoryOnly()?'この環境では、ページを閉じると進捗が消える場合があります。':'個人の手帳はこのブラウザに残り、共用者にも見えます。QRチームでは参加後の進捗と印を仲間と共有します。'} 絵はがきの進捗と再会の候補はこの端末だけに記録します。氏名・会話の内容・連絡先は入力不要です。ゲーム内の自己チェックで、主催者への報告はありません。</p>`;
 
-  function scene(after,invitation=null){
+  function scene(after,invitation=null,destination){
     const route=after?'aftercamp':'camp';
     current=route;
+    previewStop=destination;
     const title=after?'合宿の、その先へ':'洋野まち巡りクエスト';
     renderPage(route,'SPARTA CAMP　/　HIRONO',title,
       `<div class="camp" id="camp-area">
@@ -138,15 +148,27 @@ export function campScreens({flags, save, setCleanup, renderPage, btn, link, sho
         ${after?'':`<div class="team-panel" tabindex="-1"></div><div class="camp-play"></div>
         <section tabindex="-1" class="camp-nav" aria-label="現在地と各地点の経路"><p>地図を読み込み中…</p></section>
         <dialog class="host-meet" aria-labelledby="meet-title"></dialog>`}
+        <section class="post-office" tabindex="-1" aria-label="またね絵はがき"></section>
         <div id="camp-board"></div>
         <div class="camp-bottom">${after?'':sources()}<div id="camp-privacy">${privacy()}</div></div>
       </div>`);
     root=document.getElementById('camp-area');
     root.querySelector('nav .active').setAttribute('aria-current','page');
     root.addEventListener('click',handle);
+    office=postOffice(root.querySelector('.post-office'),{
+      flags,save,link,chime,after,memoryOnly,
+      onContinue:()=>focusBoard(after?'.planner':'.camp-panel'),
+      onMap:i=>{
+        if(after){
+          selected=nextStop(trail());preferredStop=undefined;mode='talk';pendingTheme=undefined;relayAction=undefined;
+          scene(false,null,i);
+        }else {previewStop=i;nav?.select(i);}
+        focusBoard('.camp-nav');
+      }
+    });
     root.addEventListener('submit',scheduleForm);
     if(after){
-      root.addEventListener('input',dateEdited);
+      root.addEventListener('input',e=>{if(e.target.id==='camp-date') dateEdited();});
       drawAfter();
     } else {
       drawTrail();
@@ -187,7 +209,7 @@ export function campScreens({flags, save, setCleanup, renderPage, btn, link, sho
       ${act('leg-1','今のテーマを続ける')}`;
     return `${cardHead('出発　／　ヒロノット','今日は何を聞いてみる？')}
       ${guide(3)}
-      <p>仲間と「聞く役」と「紹介する役」を決めて、途中で交代しよう。ひとりでも参加できます。選んだテーマで町の人への質問が変わります。</p>
+      <p>話したいテーマを選んで、町の人や仲間と一言ずつ。地点ごとに聞く役を交代しよう。ひとりでも遊べます。課題を終えると絵はがきパズルが届くよ。</p>
       <div class="camp-themes">${themes.map((t,i)=>act('theme'+i,`<span>0${i+1}</span><b>${t.name}</b>${s.theme===i?check:icon('next')}`,'camp-theme',s.theme===i?'aria-pressed="true" disabled':'aria-pressed="false"')).join('')}</div>
       ${s.theme>=0?act('next','次の行程へ '+icon('next'),'primary'):'<p class="hint">テーマを押して出発。行きと帰りの交通を先に確認しよう。</p>'}
       <div class="camp-links">${goMap(3,has(flags.visits,3))}${link(hubs.access,'会場・交通')}${link(hubs.origin,'この校舎の物語')}</div>
@@ -204,6 +226,7 @@ export function campScreens({flags, save, setCleanup, renderPage, btn, link, sho
     }
     if(has(s.done,i)){
       return head+`<div class="camp-voice earned">${check}<strong>${coop()?'暗号正解！ 協力印':'印'}「${stop.mark}」を獲得</strong><p>${has(s.talked,i)?'対話':'資料'}で見つけた「${stop.token}」を覚えておこう。</p></div>
+        ${act('post'+i,icon('seal')+(has(flags.cards,i)?'集めた絵はがきを見る':'届いた絵はがきで遊ぶ')+icon('next'),'po-reward')}
         ${act('next',ready()?'ヒロノットで振り返る':'次の地点へ','primary')}
         <div class="camp-links">${live?act('panel','全員の進捗を見る','camp-text'):act('undo','この印を取り消す','camp-text')}${link(stop.href,stop.source)}</div>`;
     }
@@ -212,11 +235,8 @@ export function campScreens({flags, save, setCleanup, renderPage, btn, link, sho
       ${act('conversation','町の人と話す','',`aria-pressed="${direct}"`)}
       ${act('article','資料で交流する','',`aria-pressed="${!direct}"`)}
       </div>
-      ${direct?`<p class="camp-note">交流を希望する方に、まず都合を聞こう。接客中や作業中は声をかけず、断られたらお礼を言って「資料で交流する」へ。撮影や個人情報の記録は不要です。</p>
-        <p class="camp-intro">「${talkIntro}」</p>
-        <div class="camp-voice"><small>お話しできたら　／　${themes[s.theme].name}</small><strong>${stop.ask[s.theme]}</strong></div>
-        <p>心に残ったことを一つ自分の言葉で返し、最後にお礼を伝えよう。</p>`:
-        `<div class="camp-voice"><small>町の資料から</small><p>${stop.reading}</p>${link(stop.href,stop.source)}</div>`}
+      ${direct?'':`<div class="camp-voice"><small>町の資料から</small><p>${stop.reading}</p>${link(stop.href,stop.source)}</div>`}
+      ${talkCards({site:i,theme:s.theme,direct,coop:coop()})}
       <p class="camp-question">${stop.prompt}</p>
       <p class="hint">仲間と一言ずつ交換しよう。一人のときは、帰ってから話す一言を考えよう。</p>
       ${act(direct?'talk':'read',(direct?'話を聞いてお礼を伝えた':'資料を読んで一言を考えた')+(coop()?'　→ 暗号へ':''),'primary')}`;
@@ -226,7 +246,7 @@ export function campScreens({flags, save, setCleanup, renderPage, btn, link, sho
     if(live){
       const report=campReport({...s,done:live.covered});
       return cardHead('帰着　／　ヒロノット',live.cleared?'全員でクリア！':live.ready?'みんなの発見を発表しよう':'チームの印を集めよう')+
-        guide(3)+`<p>${live.cleared?'仲間と次に洋野町に関わる日を決めよう。':live.ready?'ひとりずつ、発見と作りたいものを30秒で紹介しよう。':'全員が1問以上、班で2地点以上の暗号を解いたら発表しよう。'}</p>
+        guide(3)+`<p>${live.cleared?'集めた絵はがきで遊んで、次にまた会う日を決めよう。':live.ready?'ひとりずつ、発見と作りたいものを30秒で紹介しよう。':'全員が1問以上、班で2地点以上の暗号を解いたら発表しよう。'}</p>
         ${report?`<div class="camp-voice"><small>班の発見から考える発表の例</small>${report}</div>`:''}
         ${live.cleared?btn('aftercamp','次の約束へ','primary'):live.ready && !me(live).reported?act('groupReport','自分の発表を終えた','primary'):act('panel',me(live).reported?'発表済み ・ 仲間の状況を見る':'仲間の進捗を見る','primary')}`;
     }
@@ -239,7 +259,7 @@ export function campScreens({flags, save, setCleanup, renderPage, btn, link, sho
       ${guide(3)}
       ${coop()?`<p class="coop-brief">${s.returned?'チームクリア！　協力印 '+count(s.done)+'個':'聞き手は発見を、解き手は作りたいものを一言ずつ。二人で発表しよう。'}</p>`:''}
       ${s.returned?`<p class="camp-badge">${icon('seal')}称号　洋野の${themes[s.theme].role}</p>
-      <p>${count(s.done)}か所の発見をつなぎました。次は合宿のあと、仲間と洋野町の話をする日を決めよう。</p>`:
+      <p>${count(s.done)}か所の発見をつなぎました。絵はがきを完成させて、次にまた会う日を相談しよう。</p>`:
       `<p>ヒロノットで、聞いた話や資料から発見を一つ紹介しよう。相手の名前や発言は伏せて、自分なら何を作れるかを添えてみよう。ひとりのときは、30秒で人に話せるように自分の言葉でまとめよう。</p>`}
       <div class="camp-voice"><small>発表の例　／　自由に言い換えてみよう</small><p>${report}</p></div>
       ${s.returned?btn('aftercamp','合宿後の予定を立てる '+icon('next'),'primary'):act('return',coop()?'チームで発表を終えた':'発表・振り返りを終えた','primary')}
@@ -266,6 +286,7 @@ export function campScreens({flags, save, setCleanup, renderPage, btn, link, sho
     const content=selected===-1?start(s):selected===3?debrief(s):stopStage(s,selected);
     root.querySelector('#camp-board').innerHTML=`<div class="camp-grid">${travel()}<section class="camp-panel" tabindex="-1" aria-label="今回のミッション">${content}</section></div>`;
     root.querySelector('#camp-privacy').innerHTML=privacy();
+    mountTalkCards(root,{chime});
     const box=root.querySelector('.relay-host');
     if(box){
       const site=selected;
@@ -298,13 +319,14 @@ export function campScreens({flags, save, setCleanup, renderPage, btn, link, sho
     }
     pendingTheme=undefined; selected=index; mode='talk'; relayAction=undefined;
     if(live && me(live).stage!==index) team.send('stage',{stage:index});
-    if(route) nav?.select(index===-1?3:index);
+    if(route){previewStop=undefined;nav?.select(index===-1?3:index);}
     drawTrail(scroll);
   }
   function updateTrail(action,index,solved=false){
     const result=move(raw(),flags.relay,action,index,solved);
     save('relay',result.bits);
     save('trail',pack(result.trail));
+    if(action==='talk'||action==='read') personalCards(result.trail);
     relayAction=undefined;
     const s=trail();
     chime(action==='return'?990:660);
@@ -469,6 +491,7 @@ export function campScreens({flags, save, setCleanup, renderPage, btn, link, sho
       }
       return;
     }
+    if(key.startsWith('post')) return office.reveal(i);
     if(key==='panel') return focusBoard('.team-panel');
     if(key==='groupReport' && live) return team.send('report');
     if(live && (key==='solo'||key==='coop'||key==='return'||key==='undo'||key==='restart'||key.startsWith('theme'))) return;
