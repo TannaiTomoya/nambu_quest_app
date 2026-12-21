@@ -1,0 +1,15 @@
+{
+  "id": "/",
+  "name": "南部もぐり｜洋野町でまた会おう",
+  "short_name": "南部もぐり",
+  "lang": "ja",
+  "start_url": "/#aftercamp",
+  "scope": "/",
+  "display": "standalone",
+  "background_color": "#052638",
+  "theme_color": "#052638",
+  "icons": [
+    {"src": "/assets/icon-192.png", "type": "image/png", "sizes": "192x192"},
+    {"src": "/assets/icon-512.png", "type": "image/png", "sizes": "512x512"}
+  ]
+}

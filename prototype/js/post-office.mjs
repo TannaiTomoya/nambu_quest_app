@@ -1,5 +1,6 @@
 import { postcardArt } from './postcard-art.mjs';
-import { letters, shuffle, solved, swap, hintPair, siteOK, encodePlan, decodePlan, daysLeft, inviteText, tripCalendar } from './return-trip.mjs';
+import { letters, shuffle, solved, swap, hintPair, siteOK, encodePlan, decodePlan, daysLeft } from './return-trip.mjs';
+import { seasonalLetter, seasonalCalendar, seasonalInvite } from './season-mission.mjs';
 import { stops, hubs, unpack } from './camp.mjs';
 import { shiftDate, todayJST } from './camp-calendar.mjs';
 import { count, has } from './guide.mjs';
@@ -98,10 +99,15 @@ export function postOffice(host,{flags,save,link,chime,after,memoryOnly,onMap,on
         <strong>${info.title}</strong><p>${info.caption}</p></div>
     </div>`;
   }
+  function preview(info,remote){
+    return `<div class="po-season" data-season="${info.season}">
+      <span>${info.season}</span><div><small>おかえりミッション</small><b>${info.mission}</b></div>
+    </div><p class="po-plan-copy">${remote?info.remote:info.action}</p>`;
+  }
   function planner(){
     const prior=plan(), equal=prior?.site===site;
     const date=equal&&prior.date>=todayJST()?prior.date:shiftDate(todayJST(),30);
-    const info=letters[site];
+    const info=seasonalLetter(site,date);
     return `<div class="po-form">
       <small>個人の候補　／　${stops[site].name}</small>
       <h4>${info.reason}</h4>
@@ -109,8 +115,8 @@ export function postOffice(host,{flags,save,link,chime,after,memoryOnly,onMap,on
         <option value="town">洋野町で会う</option>
         <option value="online" ${equal&&prior.remote?'selected':''}>離れた場所から一緒に読む</option>
       </select></label>
-      <p class="po-plan-copy">${equal&&prior.remote?info.remote:info.visit}</p>
       <label>候補日（日本時間）<input type="date" name="reunion-date" required min="${todayJST()}" max="9998-12-31" value="${date}"></label>
+      <div class="po-preview" aria-live="polite" aria-atomic="true">${preview(info,equal&&prior.remote)}</div>
       <p class="hint">このブラウザに1件だけ保存。${prior?dateText(prior.date)+'の候補を置き換えます。':''}予約や連絡は行いません。</p>
       <div class="po-actions">${button('save','この日を候補にする','po-btn bright')}${button('cancel','戻る','po-quiet')}</div>
     </div>`;
@@ -130,14 +136,14 @@ export function postOffice(host,{flags,save,link,chime,after,memoryOnly,onMap,on
       <div class="po-actions">${picks.length<2?buttons:button('finish','前と今を比べて話した','po-btn bright')}${button('cancel','あとで','po-quiet')}</div></div>`;
   }
   function reunion(saved){
-    const info=letters[site],left=daysLeft(saved.date);
+    const info=seasonalLetter(site,saved.date),left=daysLeft(saved.date);
     const when=left>0?'あと'+left+'日':left===0?'今日が約束の日':'日程を再確認しよう';
     return `<div class="po-trip">
       <small>${saved.remote?'オンライン':'洋野町で会う'}　／　${when}</small>
       <h4>${dateText(saved.date)}　${stops[site].name}</h4>
-      <p>${saved.remote?info.remote:info.action}</p>
+      ${preview(info,saved.remote)}
       <div class="po-links">${link(stops[site].href,'町の物語')}${link(hubs.events,'町の催し')}${!saved.remote?button('map','地図で見る','po-quiet'):''}</div>
-      <details><summary>誘い文とカレンダー</summary><p class="po-letter">${inviteText(saved)}</p>
+      <details><summary>誘い文とカレンダー</summary><p class="po-letter">${seasonalInvite(saved)}</p>
         <div class="po-actions">${button('copy','誘い文をコピー')}${button('calendar','予定を保存（.ics）')}</div>
         <p class="hint">文を直して自分で送ろう。予約・自動送信はありません。変更や削除は取り込み済みの予定に反映されません。</p>
       </details>
@@ -160,7 +166,7 @@ export function postOffice(host,{flags,save,link,chime,after,memoryOnly,onMap,on
       <h4>${letters[site].reason}</h4>
       <p>${letters[site].visit}</p>
       <div class="po-actions">${button('team','班に絵はがきを見せる','po-btn bright')}${button('edit','個人の候補日を決める')}</div>
-      <p class="hint">オンラインでも参加できます。「前と今」を話すと、絵はがきにおかえりの消印がつきます。</p>`;
+      <p class="hint">候補日の季節でお題が変わります。オンラインでも「前と今」を話すと、おかえりの消印がつきます。</p>`;
   }
   function draw(scroll=false){
     const completed=count(flags.cards),again=count(flags.reunited&flags.cards);
@@ -213,9 +219,11 @@ export function postOffice(host,{flags,save,link,chime,after,memoryOnly,onMap,on
     draw(true);chime(740);
   }
   host.addEventListener('change',e=>{
-    if(e.target.name==='reunion-place'){
-      const info=letters[site];
-      host.querySelector('.po-plan-copy').textContent=e.target.value==='online'?info.remote:info.visit;
+    if(e.target.name==='reunion-place' || e.target.name==='reunion-date'){
+      const date=host.querySelector('[name=reunion-date]');
+      const remote=host.querySelector('[name=reunion-place]').value==='online';
+      host.querySelector('.po-preview').innerHTML=date.validity.valid?
+        preview(seasonalLetter(site,date.value),remote):'<p class="hint">今日以降の候補日を選ぶと、その季節のお題が届きます。</p>';
     }
   });
   host.addEventListener('click',async e=>{
@@ -261,10 +269,10 @@ export function postOffice(host,{flags,save,link,chime,after,memoryOnly,onMap,on
       save('reunion',0);reveal();
     }
     if(key==='copy'){
-      try{await navigator.clipboard.writeText(inviteText(saved));note('コピーしました。ご自身で文を確認してから送ってください。');}
+      try{await navigator.clipboard.writeText(seasonalInvite(saved));note('コピーしました。ご自身で文を確認してから送ってください。');}
       catch{note('誘い文を選択してコピーしてください。');}
     }
-    if(key==='calendar') download(new Blob([tripCalendar(saved)],{type:'text/calendar;charset=utf-8'}),'hirono-reunion-'+saved.date+'.ics');
+    if(key==='calendar') download(new Blob([seasonalCalendar(saved)],{type:'text/calendar;charset=utf-8'}),'hirono-reunion-'+saved.date+'.ics');
     if(key==='map') return onMap(site);
     if(key==='compare' || (comparing && key.startsWith('pick') && siteOK(i) && picks.length<2)){
       if(key==='compare') picks=[];else picks.push(i);
@@ -275,7 +283,7 @@ export function postOffice(host,{flags,save,link,chime,after,memoryOnly,onMap,on
     }
     if(key==='finish' && comparing && picks.length===2){
       save('reunited',flags.reunited|(1<<site));save('reunion',0);picks=[];onChanged();
-      flash=`おかえり！ ${stops[site].name}の消印が変わったよ。`;comparing=false;
+      flash=`おかえり！「${seasonalLetter(site,saved.date).mission}」達成。別の季節には新しいお題が届くよ。`;comparing=false;
       draw(true);chime(1047);
     }
   });

@@ -4,6 +4,8 @@
 
 name = "nambu-quest"
 compatibility_date = "2025-07-01"
+# /hirono-events は町の公式 URL からの転送を拒否する。
+compatibility_flags = ["fetch_redirect_error"]
 pages_build_output_dir = "prototype"
 
 [[d1_databases]]

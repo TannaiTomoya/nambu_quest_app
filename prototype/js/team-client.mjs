@@ -212,13 +212,14 @@ export function startTeam(host,{invitation,getNav=()=>null,onState,onMission,onA
       if([401,404].includes(err.status)){
         if(type==='apply'){
           error='招待が無効か、期限切れです。代表の最新のQRを読み取ってください。';
-        }else if(reunion && err.status===404 && ['vote','finalize','retract','pick','present','reopen'].includes(type)){
+        }else if(reunion && err.status===404 && ['vote','finalize','retract','pick','present','reopen','reminder'].includes(type)){
           error='この候補かミッションは終了しました。最新の状態を確認してください。';
           connect();
         }else if(['kick','approve','reject'].includes(type)){
           error='申請またはメンバーが見つかりません。';
         }else{ended('参加期限が切れたか、チームが終了しました。');return false;}
       }else error=({400:'入力を確認してください。ニックネームには絵文字や特殊な記号を使わずお試しください。',403:'この操作は許可されていません。',422:'答えをもう一度確かめよう。'})[err.status]||'送信できませんでした。通信を確認してもう一度お試しください。';
+      if(type==='reminder' && [400,503].includes(err.status)) error='通知を登録できません。開始までの時間と端末の対応状況を確認してください。予定ファイルからも通知を設定できます。';
       if(err.status===400 && ['suggest','finalize'].includes(type)) error='再会班の期限内でこれからの日時を選んでください。';
       render();
       if(type==='solve'||type==='stamp'||type==='card') notify(error);
@@ -226,6 +227,15 @@ export function startTeam(host,{invitation,getNav=()=>null,onState,onMission,onA
     }
   }
   async function action(type,data={}){
+    if(type==='useInvite' && reunion && !room && ['idle','new'].includes(mode)){
+      // A standalone iPhone app may open separately from the browser that read the QR.
+      const match=data.url.match(/^https?:\/\/[^/]+\/#aftercamp\/join\/([a-f0-9]{32})\/([a-f0-9]{32})$/);
+      if(!match || !data.url.startsWith(location.origin+'/')){
+        error='このサイトの再会班の招待リンクを貼り付けてください。';render();return;
+      }
+      invitation={room:match[1],invite:match[2],reunion:true};
+      error='';mode='invite';render();return;
+    }
     if(type==='calendar' && reunion){
       if(!canSend() || !state?.fixed) return notify('再接続してから保存してください。');
       // Revalidate current membership and the round before exporting a schedule.

@@ -191,13 +191,15 @@ function roundView(round,id){
   const picked=players.filter(key=>Object.hasOwn(picks,key));
   const revealed=picked.length===players.length;
   const visible=revealed?{...picks}:picked.includes(id)?{[id]:picks[id]}:{};
-  return {id:round.id,proposal:round.proposal,players:[...players],picks:visible,picked,
+  return {id:round.id,proposal:round.proposal,seasonal:round.seasonal===true,players:[...players],picks:visible,picked,
+    ...(players.includes(id)?{reminder:round.reminders?.[id]?{nextAt:round.reminders[id].nextAt}:null}:{}),
     reported:[...reported],revealed,cleared:revealed && players.every(key=>reported.includes(key))};
 }
 function forget(room,id){
   const round=room.fixed;
   if(round){
     delete round.picks[id];
+    if(round.reminders) delete round.reminders[id];
     round.players=round.players.filter(key=>key!==id);
     round.reported=round.reported.filter(key=>key!==id);
     if(round.players.length<2) room.fixed=null;
@@ -218,6 +220,25 @@ function checkTime({date,time},now,expires){
 function coordinate(room,id,data,now){
   const {type}=data;
   const round=room.fixed;
+  if(type==='reminder'){
+    only(data,'round','subscription');
+    requireThat(round);
+    requireThat(round.id===data.round,404);
+    requireThat(round.players.includes(id));
+    if(data.subscription===null){
+      if(round.reminders) delete round.reminders[id];
+      return;
+    }
+    requireThat(validSubscription(data.subscription),400);
+    const plan=room.proposals.find(p=>p.id===round.proposal);
+    const start=Date.parse(plan.date+'T'+plan.time+':00+09:00');
+    const times=[start-24*hour,start-2*hour].filter(at=>at>now);
+    requireThat(times.length>0,400);
+    // Only the member resolved from this session can bind an endpoint to this round.
+    round.reminders??={};
+    round.reminders[id]={subscription:structuredClone(data.subscription),nextAt:times[0],start};
+    return;
+  }
   if(type==='reopen' || type==='pick' || type==='present'){
     requireThat(round);
     requireThat(round.id===data.round,404);
@@ -270,5 +291,23 @@ function coordinate(room,id,data,now){
   const players=room.people.filter(p=>!p.waiting && plan.votes[p.id]==='yes').map(p=>p.id);
   requireThat(players.length>=2);
   checkTime(plan,now,room.expires);
-  room.fixed={id:token(),proposal:plan.id,players,picks:{},reported:[]};
+  room.fixed={id:token(),proposal:plan.id,seasonal:true,players,picks:{},reported:[]};
+}
+
+// Push service capabilities are sensitive. Never accept a general callback URL.
+export function validSubscription(sub){
+  if(!sub || typeof sub!=='object' || !sub.keys || typeof sub.keys!=='object' ||
+     Object.keys(sub).some(k=>!['endpoint','keys'].includes(k)) ||
+     Object.keys(sub.keys).some(k=>!['auth','p256dh'].includes(k))) return false;
+  const {endpoint,keys}=sub;
+  if(typeof endpoint!=='string' || endpoint.length>1200 ||
+     !/^https:\/\/(?:fcm\.googleapis\.com\/fcm\/send\/|updates\.push\.services\.mozilla\.com\/wpush\/v[12]\/|(?:[a-z0-9-]+\.)?push\.apple\.com\/)[A-Za-z0-9_:=\-]{20,}$/.test(endpoint)) return false;
+  const bytes=(key,length)=>{
+    if(typeof key!=='string' || !/^[a-zA-Z0-9_-]+$/.test(key) || key.length!==Math.ceil(length*4/3)) return false;
+    try{
+      const data=atob(key.replaceAll('-','+').replaceAll('_','/'));
+      return data.length===length && (length!==65 || data.charCodeAt(0)===4);
+    }catch{return false;}
+  };
+  return bytes(keys.auth,16) && bytes(keys.p256dh,65);
 }

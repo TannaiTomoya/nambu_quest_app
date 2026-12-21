@@ -2,6 +2,9 @@ import { stops } from './camp.mjs';
 import { todayJST, shiftDate } from './camp-calendar.mjs';
 import { letters } from './return-trip.mjs';
 import { postcardArt } from './postcard-art.mjs';
+import { seasonalLetter } from './season-mission.mjs';
+import { mountSuggestions, visitHint } from './visit-suggestions.mjs';
+import { reminderStatus, subscribeDevice } from './reminder.mjs';
 import { icon } from './icons.mjs';
 
 const dateTime = new Intl.DateTimeFormat('ja-JP', {
@@ -22,12 +25,17 @@ const votes = {yes:'参加可', maybe:'未定', no:'欠席'};
 const dateLabel = plan => `${plan.date.replaceAll('-','/')}　${plan.time}`;
 const placeLabel = plan => `${stops[plan.site].name}・${plan.remote?'オンライン':'現地'}`;
 const starts = plan => Date.parse(plan.date+'T'+plan.time+':00+09:00');
+const roundLetter = (plan,state) => state.fixed.seasonal ? seasonalLetter(plan.site,plan.date) : letters[plan.site];
 const yesCount = plan => Object.values(plan.votes).filter(v => v === 'yes').length;
 const privacy = '同じブラウザで再開できます。位置共有はありません。班のデータは作成から180日後か解散時に消えます。';
 
 function entry(invited,adding=false) {
   return `<p>${invited ? '代表に申請後、確認コードを照合してもらおう。' :
     '合宿の仲間を改めて招き、次に会う日を相談しよう。現地でもオンラインでも、2人から「おかえり」の札で遊べます。'}</p>
+    <p class="rn-note">iPhoneでプッシュ通知を使う場合は、参加前に「ホーム画面に追加」して、そこから開いてください。招待された人はリンクをコピーして使えます。</p>
+    ${invited?'':`<details class="rn-join"><summary>招待リンクを貼って参加</summary>
+      <form class="rn-invite-form"><label>仲間から届いたリンク<input type="url" name="link" autocomplete="off" required></label>${submit('useInvite','招待を開く')}</form>
+    </details>`}
     <form class="rn-name">
       <label>ニックネーム（1〜12文字）<input name="name" required autocomplete="off" placeholder="本名は使わないでください"></label>
       ${submit(invited?'apply':'create',invited?'参加を申請':'再会班を作る')}
@@ -63,7 +71,8 @@ function planning() {
     <h4>次はいつ、どこで会う？</h4>
     <p class="rn-note">日本時間で相談しよう。提案した人も出欠を選び、「参加可」が2人以上になったら代表が確定できます。</p>
     <details class="rn-planner">
-      <summary>候補日を提案する</summary>
+      <summary>催しや旬から選ぶ・候補日を提案する</summary>
+      <div class="rn-suggestions"></div>
       <form class="rn-suggest">
         <label>地点<select name="site">${stops.map((stop,i) => `<option value="${i}">${stop.name}</option>`).join('')}</select></label>
         <label>会い方<select name="remote"><option value="town">現地</option><option value="online">オンライン</option></select></label>
@@ -71,6 +80,7 @@ function planning() {
         <label>開始（日本時間）<input type="time" name="time" required></label>
         ${submit('suggest','この候補を出す')}
       </form>
+      <p class="rn-preview rn-note" aria-live="polite"></p>
     </details>
     <div class="rn-plans"></div>
   </section>`;
@@ -78,6 +88,7 @@ function planning() {
 
 function proposal(plan, state) {
   return `<div class="rn-row"><strong class="rn-when"></strong><span class="rn-place"></span></div>
+    <p class="rn-topic"></p>
     <p class="rn-by rn-note"></p>
     <div class="rn-votes" role="group" aria-label="自分の出欠">
       ${Object.entries(votes).map(([value,label]) => btn('vote',label,'',`data-vote="${value}"`)).join('')}
@@ -91,16 +102,24 @@ function proposal(plan, state) {
 }
 
 function game(plan, state) {
-  const letter = letters[plan.site];
+  const letter = roundLetter(plan,state);
   return `<section class="rn-step rn-fixed">
     <div class="rn-ticket">
       <img src="${landscape(plan.site)}" alt="">
       <div><small>再会の約束　／　日本時間</small>
         <strong class="rn-when"></strong><span class="rn-place"></span>
-        ${btn('calendar','予定を保存（.ics）','rn-link')}
+        ${btn('calendar','通知付き予定を保存（.ics）','rn-link')}
       </div>
     </div>
-    <p class="rn-note">取り込んだ予定は自動更新されません。</p>
+    <p class="rn-note">カレンダーに保存すると開始24時間前・2時間前のうち、これからの通知を設定します。取り込み後の通知や変更はカレンダーで確認してください。</p>
+    ${state.fixed.players.includes(state.me)?`<div class="rn-remind">
+      <strong>この端末にプッシュ通知</strong>
+      <p class="rn-note" role="status"></p>
+      ${btn('notify','通知を設定')}
+      <p class="rn-push-error" role="alert"></p>
+    </div>`:''}
+    <p class="rn-topic"></p>
+    ${letter.season?`<h4 class="rn-season">${letter.season}のおかえりミッション<br>${letter.mission}</h4>`:''}
     <p class="rn-activity">${plan.remote ? letter.remote : letter.action}</p>
     <div class="rn-row rn-game-head"><h4>おかえりの札</h4><span class="rn-score"></span></div>
     <p class="rn-prompt">${letter.prompt}</p>
@@ -154,6 +173,8 @@ function showProposals(list, state, now) {
     row.dataset.proposal = plan.id;
     setText(row.querySelector('.rn-when'),dateLabel(plan));
     setText(row.querySelector('.rn-place'),placeLabel(plan));
+    const letter=seasonalLetter(plan.site,plan.date);
+    setText(row.querySelector('.rn-topic'),[letter.season+'の札「'+letter.mission+'」',visitHint(plan)].filter(Boolean).join('　／　'));
     setText(row.querySelector('.rn-by'),(author ? author.name+' さんの提案' : '班の提案')+'　／　自分は'+(votes[vote] || '未回答'));
     for (const control of row.querySelectorAll('[data-vote]')) {
       if (control.dataset.vote === 'cancel') control.disabled = !vote;
@@ -176,13 +197,14 @@ function showProposals(list, state, now) {
 function showRound(area, state) {
   const round = state.fixed;
   const plan = state.proposals.find(item => item.id === round.proposal);
-  const letter = letters[plan.site];
+  const letter = roundLetter(plan,state);
   const player = round.players.includes(state.me);
   const canPick = player && !round.revealed && !round.picked.includes(state.me);
   const canPresent = player && round.revealed && !round.reported.includes(state.me);
   const $ = selector => area.querySelector(selector);
   setText($('.rn-when'), dateLabel(plan));
   setText($('.rn-place'), placeLabel(plan));
+  setText($('.rn-topic'), 'この日の話題　'+visitHint(plan));
   setText($('.rn-score'), round.revealed ? `発表 ${round.reported.length} / ${round.players.length}` :
     `選択 ${round.picked.length} / ${round.players.length}`);
   const choices = $('.rn-choices');
@@ -219,7 +241,7 @@ function showRound(area, state) {
 export function mountReunion(host, {action}) {
   const $ = selector => host.querySelector(selector);
   const now = () => Date.now() + (model.skew || 0);
-  let model, view, me, leader, roundKey, timer, qr, disposed = false;
+  let model, view, me, leader, roundKey, timer, qr, reminderTimer, requesting=false, disposed = false;
   const warning = message => {
     const error = $('.rn-error');
     setText(error,message);
@@ -270,6 +292,56 @@ export function mountReunion(host, {action}) {
     }
   }
 
+  function previewPlan(){
+    const form=$('.rn-suggest');
+    const {site,date,remote}=form.elements;
+    let preview='';
+    if(date.value && date.validity.valid){
+      const letter=seasonalLetter(Number(site.value),date.value);
+      preview=letter.season+'の札「'+letter.mission+'」　'+(remote.value==='town'?letter.action:letter.remote);
+    }
+    setText($('.rn-preview'),preview);
+  }
+
+  function refreshReminder(){
+    clearTimeout(reminderTimer);
+    const box=$('.rn-remind');
+    if(!box || disposed) return;
+    const {state,online}=model;
+    const plan=state.proposals.find(p=>p.id===state.fixed.proposal);
+    const status=reminderStatus(starts(plan),now(),state.fixed.reminder,state.pushKey);
+    setText(box.querySelector('.rn-note'),status.note);
+    const button=box.querySelector('button');
+    button.hidden=!status.mode;
+    button.disabled=!online || requesting;
+    button.setAttribute('aria-disabled',String(button.disabled || !!model.busy));
+    setText(button,requesting?'設定中…':status.title);
+    if(starts(plan)>now()) reminderTimer=setTimeout(refreshReminder,30000);
+  }
+
+  async function notify(){
+    const {state,online}=model;
+    if(!online || requesting) return;
+    const round=state.fixed.id;
+    const field=$('.rn-push-error');
+    setText(field,'');
+    if(state.fixed.reminder) return send('reminder',{round,subscription:null});
+    requesting=true;
+    refreshReminder();
+    try{
+      const subscription=await subscribeDevice(state.pushKey);
+      if(disposed || !host.contains(field) || model.state?.fixed?.id!==round) return;
+      if(!subscription) setText(field,'通知はオフです。使うときは端末の設定で許可してください。');
+      else if(!model.online || model.busy) setText(field,'通信が戻ったら、もう一度設定してください。');
+      else await send('reminder',{round,subscription});
+    }catch{
+      if(!disposed && host.contains(field)) setText(field,'この端末で通知を準備できませんでした。通知付き予定も使えます。');
+    }finally{
+      requesting=false;
+      if(!disposed) refreshReminder();
+    }
+  }
+
   function members() {
     const {state} = model;
     const {fixed, proposals} = state;
@@ -292,10 +364,18 @@ export function mountReunion(host, {action}) {
         const proposed = Math.min(state.expires - 60000, starts({date:suggested,time:'18:00'}));
         $('[name=date]').value = todayJST(proposed);
         $('[name=time]').value = new Date(proposed + 9*3600000).toISOString().slice(11,16);
+        const form=$('.rn-suggest');
+        form.addEventListener('change',previewPlan);
+        form.addEventListener('input',previewPlan);
+        mountSuggestions($('.rn-suggestions'),form,now,state.expires).then(()=>{
+          if(!disposed && host.contains(form)) showProposals($('.rn-plans'),model.state,now());
+        });
+        previewPlan();
       }
     }
     if (fixed) {
       showRound(content,state);
+      refreshReminder();
       $('[data-reunion=calendar]').disabled = !model.online;
     }
     else {
@@ -335,7 +415,7 @@ export function mountReunion(host, {action}) {
     if(switcher) switcher.hidden=!next.other;
     const summary = {
       new:'新しい班を作ります。元の班にも戻れます',
-      idle:'仲間を招待して、次に会う日を決める',invite:'再会班への招待が届きました',
+      idle:'催しと旬から、次に会う日を決めよう',invite:'再会班への招待が届きました',
       loading:'確認中…',waiting:'代表の承認待ち',ended:'接続終了'
     };
     if (mode === 'member') {
@@ -369,6 +449,7 @@ export function mountReunion(host, {action}) {
     event.stopPropagation();
     const form = event.target;
     const fields = new FormData(form);
+    if (form.matches('.rn-invite-form')) return send('useInvite',{url:fields.get('link').trim()});
     if (form.matches('.rn-name')) {
       const name = fields.get('name').trim().normalize('NFC');
       if (!name || [...name].length > 12 || /[\p{C}<>]/u.test(name)) {
@@ -394,6 +475,7 @@ export function mountReunion(host, {action}) {
     if (!control || !host.contains(control) || control.disabled || control.type === 'submit' || model.busy) return;
     const {reunion:type, member, vote, pick} = control.dataset;
     const {state} = model;
+    if (type === 'notify') return notify();
     if (type === 'copy') return copyInvite();
     const name = control.parentElement.querySelector('bdi')?.textContent;
     const code = control.parentElement.querySelector('.rn-code')?.textContent;
@@ -422,6 +504,7 @@ export function mountReunion(host, {action}) {
   return {update, dispose(){
     disposed = true;
     clearTimeout(timer);
+    clearTimeout(reminderTimer);
     qr = undefined; model = null;
     host.removeEventListener('click',click);
     host.removeEventListener('submit',submitForm);

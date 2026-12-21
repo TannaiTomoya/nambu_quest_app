@@ -55,6 +55,13 @@
 .po-form input,.po-form select{appearance:none;display:block;width:100%;max-width:100%;padding:8px 10px;min-height:46px;margin:4px 0;background:#032438;border:1px solid #81c1cf;border-radius:10px;color:#fff;font-size:16px;font-family:inherit}
 .po-form select{appearance:auto}
 .po-plan-copy{font-size:14px;margin-top:8px}
+.po-season{--ink:#ffbcb5;display:flex;align-items:center;gap:12px;margin-top:14px;border-top:1px dashed #c5e0e244;padding-top:10px}
+.po-season[data-season="夏"]{--ink:#95f1d9}
+.po-season[data-season="秋"]{--ink:#ffca82}
+.po-season[data-season="冬"]{--ink:#afe1ff}
+.po-season>span{display:grid;place-items:center;flex:none;color:var(--ink);width:44px;height:44px;border:4px double;border-radius:50%;transform:rotate(-10deg);font:700 21px/1 var(--serif)}
+.po-season small{color:var(--ink)}
+.po-season b{display:block;font:700 18px/1.45 var(--serif);color:var(--paper)}
 .po-trip details,.po-encore{margin-top:12px;border-top:1px solid var(--line);padding-top:10px}
 .po-letter{white-space:pre-line;overflow-wrap:anywhere;font-size:14px;user-select:text}
 .po-encore{color:#d2f7e9}

@@ -1,3 +1,4 @@
+import { getPushKeys, nextAlarm, deliverDue } from './push.mjs';
 import { DurableObject } from 'cloudflare:workers';
 import { create, apply, change, expire, authenticate, project, position, Denied } from './room.mjs';
 
@@ -19,6 +20,7 @@ export default {fetch(){return new Response(null,{status:404});}};
 export class QuestRoom extends DurableObject {
   constructor(ctx,env){
     super(ctx,env);
+    this.pushKeys=getPushKeys(env.REUNION_VAPID);
     this.room=ctx.storage.kv.get('room')??null;
     this.positions=new Map();
     this.timer=null;
@@ -33,7 +35,7 @@ export class QuestRoom extends DurableObject {
       return;
     }
     this.ctx.storage.kv.put('room',r);
-    if(reschedule) this.ctx.waitUntil(this.ctx.storage.setAlarm(r.invite?r.inviteUntil:r.expires));
+    if(reschedule || r.reunion) this.ctx.waitUntil(this.ctx.storage.setAlarm(nextAlarm(r)));
   }
   sweep(now){
     if(!this.room) return;
@@ -43,15 +45,26 @@ export class QuestRoom extends DurableObject {
       if(this.room) this.publish(now);
     }
   }
-  alarm(){
-    const now=Date.now();
-    this.sweep(now);
+  async alarm(){
+    this.sweep(Date.now());
+    if(!this.room) return;
+    if(this.room.fixed?.reminders){
+      const due=Object.entries(this.room.fixed.reminders).filter(([,item])=>item.nextAt<=Date.now());
+      await deliverDue(()=>this.room,this.pushKeys,()=>this.save(true));
+      this.sweep(Date.now());
+      if(this.room) for(const [id] of due) this.publish(Date.now(),null,id);
+    }
     if(this.room) this.save(true);
+  }
+  view(id,now,online=this.connected()){
+    const result=project(this.room,id,now,online,this.positions);
+    if(this.pushKeys && result.fixed?.players.includes(id)) result.pushKey=this.pushKeys.publicKey;
+    return result;
   }
   connected(){
     return new Set(this.ctx.getWebSockets().filter(live).map(ws=>ws.deserializeAttachment().id));
   }
-  publish(now,opened=null){
+  publish(now,opened=null,only=null){
     if(!this.room) return;
     for(const [id,loc] of this.positions){
       if(loc.until<=now || !this.room.people.some(p=>p.id===id && !p.waiting)) this.positions.delete(id);
@@ -66,7 +79,8 @@ export class QuestRoom extends DurableObject {
       if(!live(ws)) continue;
       try{
         const {id}=ws.deserializeAttachment();
-        const view=project(this.room,id,now,online,this.positions);
+        if(only && id!==only) continue;
+        const view=this.view(id,now,online);
         // Waiting devices get only their own status, never the cadence of other players' movements.
         if(view.status==='waiting' && ws!==opened) continue;
         ws.send(JSON.stringify({state:view,now}));
@@ -104,16 +118,20 @@ export class QuestRoom extends DurableObject {
           return new Response(null,{status:101,webSocket:client});
         }
         if(type==='status'){
-          return reply({state:project(this.room,me.id,now,this.connected(),this.positions),now});
+          return reply({state:this.view(me.id,now),now});
+        }
+        if(type==='reminder' && !this.pushKeys && input.subscription &&
+           this.room.reunion && this.room.fixed && this.room.fixed.id===input.round && this.room.fixed.players.includes(me.id)){
+          throw new Denied(503);
         }
         const result=change(this.room,me.id,input,now);
         if(result==='close') this.room=null;
       }
       this.save(type==='rotate'||type==='create');
-      this.publish(now);
+      this.publish(now,null,type==='reminder'?me.id:null);
       if(['leave','withdraw','close'].includes(type)) return reply({ended:true},200,cookie('',0));
       const issued=type==='create'||type==='apply';
-      return reply({room:key,state:project(this.room,me.id,now,this.connected(),this.positions),now},200,
+      return reply({room:key,state:this.view(me.id,now),now},200,
         // The cookie must not disclose the room's remaining lifetime to applicants.
         issued?cookie(me.secret,reunion?180*86400:43200):undefined);
     }catch(error){

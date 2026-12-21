@@ -1,5 +1,6 @@
 import { talkCards, mountTalkCards } from './talk-cards.mjs';
 import { cardShare } from './card-share.mjs';
+import { seasonalLetter } from './season-mission.mjs';
 import { letters } from './return-trip.mjs';
 import { postOffice } from './post-office.mjs';
 import { startTeam } from './team-client.mjs';
@@ -168,6 +169,7 @@ export function campScreens({flags, save, setCleanup, renderPage, btn, link, sho
         root.querySelector('.rn-shell').open=true;
         form.open=true;
         form.querySelector('[name=site]').value=String(i);
+        form.querySelector('.rn-suggest').dispatchEvent(new Event('change',{bubbles:true}));
         form.querySelector('[name=date]').focus({preventScroll:true});
         form.scrollIntoView({block:'center'});
       }
@@ -503,8 +505,9 @@ export function campScreens({flags, save, setCleanup, renderPage, btn, link, sho
   }
   function downloadTeam(state){
     const plan=state.proposals.find(p=>p.id===state.fixed.proposal);
-    const letter=letters[plan.site];
-    saveCalendar(groupEvent(plan,stops[plan.site].name,plan.remote?letter.remote:letter.action),'hirono-team-'+plan.date);
+    const letter=state.fixed.seasonal?seasonalLetter(plan.site,plan.date):letters[plan.site];
+    const detail=(letter.mission?letter.mission+'\n':'')+(plan.remote?letter.remote:letter.action);
+    saveCalendar(groupEvent(plan,stops[plan.site].name,detail),'hirono-team-'+plan.date);
   }
   function saveCalendar(data,name){
     const url=URL.createObjectURL(new Blob([data],{type:'text/calendar;charset=utf-8'}));

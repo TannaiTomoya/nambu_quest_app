@@ -117,3 +117,11 @@
   .reunion-panel .rn-open,.reunion-panel .rn-finish{animation:rn-reveal .28s ease-out}
   @keyframes rn-reveal{from{opacity:.45;transform:translateY(4px)}}
 }
+.reunion-panel .rn-remind{display:grid;gap:6px;justify-items:start;margin:14px 0;padding:12px 14px;border-radius:12px;background:#0d424d;border:1px solid #8ad9c84d}
+.reunion-panel .rn-remind strong,.reunion-panel .rn-topic{color:var(--rn-mint)}
+.reunion-panel .rn-season{margin-top:16px;letter-spacing:.04em}
+.reunion-panel .rn-topic,.reunion-panel .rn-preview{font-size:13px;margin:5px 0}
+.reunion-panel .rn-preview{color:var(--rn-paper);margin-bottom:12px}
+.reunion-panel .rn-push-error{color:#ffd3aa}
+.reunion-panel .rn-push-error:empty,.reunion-panel .rn-topic:empty{display:none}
+.reunion-panel .rn-suggest{scroll-margin-top:12px}
