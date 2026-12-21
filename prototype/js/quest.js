@@ -1,3 +1,4 @@
+import { campScreens } from './camp-ui.mjs';
 import { startHose } from './hose.mjs';
 import { icon } from './icons.mjs';
 import { missions, spots, lessons, paths, count, has, titleFor, weeklyLetter } from './guide.mjs';
@@ -7,7 +8,7 @@ const home = $('#home'), view = $('#view'), dive = $('#dive-host');
 const soundButton = $('#sound'), movie = $('#movie');
 let sound = false, page = 'home', cleanup, attempt = 0, level = 0, result;
 let context, noticeTimer;
-// Numeric game flags on this browser only. No player ID, coordinates, or dates.
+// Browser-only gameplay flags, optional camp planning date and month counter. No personal identifiers.
 let memoryOnly = false;
 function readFlag(key, cap) {
   try {
@@ -17,6 +18,8 @@ function readFlag(key, cap) {
   return 0;
 }
 const flags = {
+  trail:readFlag('trail',511), follow:readFlag('follow',7), campDate:readFlag('campDate',99981231),
+  months:readFlag('months',99999), lastMonth:readFlag('lastMonth',999912),
   visits:readFlag('visits',15), wins:readFlag('wins',7), answers:readFlag('answers',(1<<lessons.length)-1),
   actions:readFlag('actions',15), best:readFlag('best',9999)
 };
@@ -27,7 +30,7 @@ function save(key, value) {
 const earn = (key,i) => save(key, flags[key] | (1 << i));
 const rank = () => titleFor(flags.wins,flags.answers,flags.actions);
 const analyticsReady = loadGameConfig().then(data=>{
-  ANALYTICS.init({config_version:data.config_version, game_version:'2.0.0', features:data.features});
+  ANALYTICS.init({config_version:data.config_version, game_version:'2.1.0', features:data.features});
   return true;
 }).catch(()=>false);
 
@@ -64,6 +67,11 @@ const row = (to,mark,title,sub)=>btn(to,`${icon(mark)}<span><strong>${title}</st
 const info = (text)=>`<p class="lede">${text}</p>`;
 
 function switchTo(name) {
+  // These anchors select static game screens only. No progress is put in a link.
+  const deepLink = name==='camp'||name==='aftercamp' ? '#'+name : '';
+  if(deepLink!==location.hash && (deepLink || ['#camp','#aftercamp'].includes(location.hash))) {
+    history.replaceState(null,'',location.pathname+location.search+deepLink);
+  }
   clearTimeout(noticeTimer);
   $('#toast').textContent='';
   if(cleanup) { cleanup(); cleanup = null; }
@@ -161,15 +169,18 @@ function showResult(){
     }
   });
 }
-async function showMap(initial=0){
-  renderPage('map','FIELD MAP','種市まち歩き','<div id="field"><p class="lede">地図を準備中…</p></div>');
+async function showMap(initial=0,fromCamp=false){
+  renderPage('map','FIELD MAP','種市まち歩き','<div id="field"><p class="lede">地図を準備中…</p></div>'+ (fromCamp?
+    '<div class="flow-links">'+btn('resumeCamp','クエストに戻る','primary')+'</div>':
+    '<div class="flow-links">'+btn('camp','ヒロノット発 まち巡りクエスト')+'</div>'),
+    fromCamp?'resumeCamp':'home',fromCamp?'クエストへ':'タイトルへ');
   const requested=attempt;
   try{
     const { mountField }=await import('../dist/field.js');
     if(requested!==attempt) return;
     cleanup=mountField($('#field'),{
       initial, stamps:flags.visits, onStamp:i=>{ earn('visits',i); chime(880); notice(spots[i]+'の現地スタンプを獲得'); },
-      onQuiz:i=>quiz(i===3?8:i,'map')
+      onQuiz:i=>quiz(i===3?8:i,fromCamp?'camp':'map')
     });
   }catch(error){ console.error(error); loadError('map'); }
 }
@@ -184,12 +195,12 @@ function book(){
 }
 function quiz(i,from='book'){
   const q=lessons[i];
-  const returnTo=from==='map' && i===8?'hironot':from;
+  const returnTo=from==='camp'?'resumeCamp':from==='map' && i===8?'hironot':from;
   renderPage('quiz','FIELD QUIZ',q.tag,`<div class="stack"><section class="quiz"><span class="chapter">QUESTION 0${i+1} / 09</span>
     <h3>${q.question}</h3>
     <div class="choices">${q.choices.map((choice,n)=>`<button><b>${'ABC'[n]}</b>${choice}</button>`).join('')}</div>
     <div class="feedback" role="status"></div>
-    <div class="flow-links" hidden></div></section></div>`,returnTo,({map:'地図に戻る',result:'結果に戻る',book:'図鑑に戻る',town:'便りに戻る'})[from]);
+    <div class="flow-links" hidden></div></section></div>`,returnTo,({map:'地図に戻る',camp:'クエストへ',result:'結果に戻る',book:'図鑑に戻る',town:'便りに戻る'})[from]);
   const choices=[...view.querySelectorAll('.choices button')];
   choices.forEach((el,n)=>el.onclick=()=>{
     const correct=n===q.correct;
@@ -204,7 +215,7 @@ function quiz(i,from='book'){
     const next=lessons.findIndex((_,n)=>!has(flags.answers,n));
     nav.hidden=false;
     nav.innerHTML=(!correct?btn('again','もう一度','primary'):next>=0?btn('quiz'+next,'次の謎へ','primary'):btn('log','全問正解！ 手帳へ','primary'))+
-      btn(from==='map'?returnTo:'book',from==='map'?'地図へ':'海の図鑑へ')+btn('town',from==='town'?'便りに戻る':'洋野とつながる');
+      btn(from==='book' || from==='town' || from==='result'?'book':returnTo,from==='camp'?'クエストへ':from==='map'?'地図へ':'海の図鑑へ')+btn('town',from==='town'?'便りに戻る':'洋野とつながる');
     if(!correct) nav.querySelector('button').onclick=()=>quiz(i,from);
     nav.scrollIntoView({block:'nearest'});
   });
@@ -222,6 +233,8 @@ function logbook(){
     <section class="sheet"><h3>現地スタンプ　${count(flags.visits)} / 4</h3>
     <p class="hint">現地での測位は任意です。称号はどこからでも獲得できます。</p>
     ${stamps(spots,flags.visits,'map')}<div class="flow-links">${btn('map','まち歩きへ')}</div></section>
+    ${row('camp','map','洋野まち巡りクエスト',flags.trail&256?'ヒロノットで振り返りを達成！':'ヒロノットから、町の人に会いに。')}
+    ${row('aftercamp','people','合宿後の約束　'+count(flags.follow)+' / 3','月替わりの活動　'+flags.months+'か月')}
     ${row('town','people','洋野とつながる　'+count(flags.actions)+' / 4','町の人の話を読み、次の一歩を選ぼう。')}
     ${row('book','book','海の図鑑　'+count(flags.answers)+' / 9','正解した謎にはチェックがつきます。')}
     <p class="fine">${memoryOnly?'この環境ではページを閉じると進捗が消える場合があります。':'進捗はこのブラウザにだけ残ります。共用端末では次に使う人にも見えます。'} 協会や自治体の証明書ではありません。</p></div>`);
@@ -236,6 +249,8 @@ function town(){
   renderPage('town','COMMUNITY','洋野とつながる',
     info('離れていても、できることから。気になる活動を選び、終えたら手帳に印をつけよう。')+
     `<div class="stack">
+      ${row('camp','map','洋野まち巡りクエスト','ヒロノットを出発して、町の人と出会おう。')}
+      ${row('aftercamp','people','合宿のあと','7日・30日・90日後の約束と、月替わりの課題。')}
       <article class="sheet letter">
         <div class="letter-name"><span class="portrait" aria-hidden="true"></span><div><strong>六号からの便り</strong><p class="hint">毎週月曜に更新 ・ 全4通</p></div></div>
         <h3>${subject}</h3><p class="prose">${body}</p>
@@ -301,11 +316,13 @@ function help(){
       ${link('https://tannai.works/mv/kono-omosa-wo','六号の物語を描いたMV「この重さを」')}　<a class="source" href="about/">制作の背景</a></details>
     <details><summary>まち歩きとデータの扱い</summary>
       <p>歩行中や運転中は遊ばないでください。位置情報はまち歩き画面でボタンを押したときだけ使います。緯度・経度や移動履歴をゲームが保存・送信することはありません。地図の表示には国土地理院から画像を読み込みます。</p>
+      <p>まち巡りの進捗、設定した合宿終了日や最後に月替わり課題を達成した月はこのブラウザだけに保存されます。氏名や会話の内容は入力不要です。予定ファイルは希望した方が端末で作成し、自分のカレンダーに取り込めます。</p>
       <p>得点や各地点のスタンプの有無はこのブラウザだけに保存します。既存の利用計測ではプレイごとのランダムな識別子で開始・完了・再プレイ・一部の外部リンクの利用を集計します。手帳の印やクイズの答えは送信しません。</p>
       <p>「成績をコピー」でコピーするのは称号、得点、クリア数、正解数とゲームのURLです。</p></details>
   </section>${row('map','map','まち歩き','現地の安全情報と4地点のクイズ')}${row('book','book','海の図鑑','9問のクイズと出典')}</div>`);
 }
 const routes={
+  ...campScreens({flags, save, renderPage, btn, link, showMap, chime, notice, memoryOnly:()=>memoryOnly}),
   home:()=>{switchTo('home');$('.launch').focus({preventScroll:true});},
   hironot:()=>showMap(3),
   letterQuiz:()=>quiz(weeklyLetter()[4],'town'),
@@ -329,10 +346,17 @@ document.addEventListener('click',event=>{
 document.addEventListener('keydown',e=>{
   if(e.key==='Escape' && !movie.open && page!=='dive' && page!=='home') routes.home();
 });
+function openAnchor(){
+  if(location.hash==='#camp') routes.camp();
+  else if(location.hash==='#aftercamp') routes.aftercamp();
+  else if(page==='camp'||page==='aftercamp') routes.home();
+}
+window.addEventListener('hashchange',openAnchor);
+openAnchor();
 try{
   const resume=sessionStorage.getItem('nambu.resume');
   sessionStorage.removeItem('nambu.resume');
-  if(resume!==null && /^[012]s?$/.test(resume)){
+  if(page==='home' && resume!==null && /^[012]s?$/.test(resume)){
     if(resume.endsWith('s')){
       sound=true; soundButton.innerHTML=icon('sound');
       soundButton.setAttribute('aria-pressed','true');

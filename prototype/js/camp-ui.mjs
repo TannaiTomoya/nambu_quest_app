@@ -1,0 +1,325 @@
+import { icon } from './icons.mjs';
+import { has, count } from './guide.mjs';
+import { todayJST, createICS } from './camp-calendar.mjs';
+import {
+  hubs, themes, stops, unpack, pack, advance, campReport, dayCode, endFromCode,
+  schedule, monthlyTask, completeMonth
+} from './camp.mjs';
+
+const resources=[
+  ['ひろのの栞で記事を選ぶ',hubs.stories,'合宿で話した洋野町のこと、覚えてる？　町の人の記事を一本ずつ選んで、印象に残ったところを話さない？'],
+  ['洋野町の催しを探す',hubs.events,'洋野町で気になる催しを見つけたよ。次に一緒に行けそうな日を相談しない？'],
+  ['ヒロノットの利用案内',hubs.base,'また洋野町の話をしよう。ヒロノットで集まるか、オンラインで町の近況を一緒に読むのはどう？　都合のいい日を二つ教えてね。']
+];
+const talkIntro='こんにちは。洋野町スパルタキャンプで、町のことを学んでいます。今、ひとつだけ伺ってもいいですか？';
+const act=(key,label,cls='plain',extra='')=>`<button type="button" class="${cls}" data-camp="${key}" ${extra}>${label}</button>`;
+const smallDate=iso=>iso.split('-').map(Number).join('/');
+const cardHead=(n,title)=>`<p class="camp-label">${n}</p><h3>${title}</h3>`;
+const goMap=(index,visited)=>act('map'+index,icon('map')+'周辺地図'+(visited?' ・ 現地印あり':''),'camp-map');
+const check=icon('check');
+
+export function campScreens({flags, save, renderPage, btn, link, showMap, chime, notice, memoryOnly}){
+  let selected=-1, mode='talk', current, root, pendingTheme, displayedMonth, draftDate;
+  const trail=()=>unpack(flags.trail);
+  const sources=()=>`<details class="camp-info"><summary>移動・防災・交流の注意</summary>
+    <p>宿戸のヒロノットと種市駅周辺は離れています。講座の予定と帰りの交通を確認し、班で無理のない行程を相談してください。歩行中や運転中の操作は避け、施設の案内や開館時間を優先しましょう。</p>
+    <p>岸辺、車道、立入禁止区域に入らないでください。強い揺れ、長い揺れ、津波警報・注意報のときは遊びをやめて、海を離れ高台へ避難してください。荒天や休館のときは会場で記事を使えます。</p>
+    <p>交流は任意です。受け入れの約束がある施設やお店ではありません。相手の同意を得て、忙しい方には声をかけず、撮影や連絡先の収集も控えましょう。見学・購入や位置情報の利用は達成条件に含みません。</p>
+    <div class="camp-links">${link(hubs.access,'会場へのアクセス')}${link(hubs.rail,'JR東日本')}${link(hubs.alerts,'気象庁')}${link(hubs.disaster,'洋野町防災マップ')}</div></details>`;
+  const privacy=()=>`<p class="camp-privacy">${memoryOnly()?'この環境では、ページを閉じると進捗が消える場合があります。':'進捗と設定日はこのブラウザに保存され、同じ端末の利用者にも見えます。'} 氏名・会話の内容・連絡先は入力不要です。ゲーム内の自己チェックで、主催者への報告はありません。</p>`;
+
+  function scene(after){
+    const route=after?'aftercamp':'camp';
+    current=route;
+    const title=after?'合宿の、その先へ':'洋野まち巡りクエスト';
+    renderPage(route,'SPARTA CAMP　/　HIRONO',title,
+      `<div class="camp" id="camp-area">
+        <div class="camp-hero"><div><span>洋野町スパルタキャンプ</span>
+          <strong>${after?'離れていても、<br>また会える。':'ヒロノットから、<br>町の人に会いに。'}</strong>
+        </div></div>
+        <nav class="camp-tabs" aria-label="クエストの期間">
+          ${btn('camp',icon('map')+'合宿中の町巡り',after?'':'active')}
+          ${btn('aftercamp',icon('people')+'合宿のあと',after?'active':'')}
+        </nav>
+        <div id="camp-board"></div>
+        <div class="camp-bottom">${after?'':sources()}<div id="camp-privacy">${privacy()}</div></div>
+      </div>`);
+    root=document.getElementById('camp-area');
+    root.querySelector('nav .active').setAttribute('aria-current','page');
+    root.addEventListener('click',handle);
+    root.addEventListener('submit',scheduleForm);
+    if(after){
+      root.addEventListener('input',dateEdited);
+      drawAfter();
+    } else drawTrail();
+  }
+
+  function travel(){
+    const s=trail();
+    const total=count(s.done);
+    return `<aside class="camp-route"><div class="camp-topline"><b>旅の行程</b><span>${s.returned?'帰着済み':total+' / 3 地点'}</span></div>
+      <div class="camp-rail">
+        ${leg(-1,'ヒロノット','宿戸で出発準備',s.theme>=0)}
+        ${stops.map((stop,i)=>leg(i,i===2?'<span class="park-prefix">種市</span>海浜公園':stop.name,has(s.done,i)?(has(s.talked,i)?'お話を聞いた':'資料で交流'):'町の声を集める',has(s.done,i))).join('')}
+        ${leg(3,'ヒロノット','発表・振り返り',s.returned)}
+      </div>
+      <p class="hint">町の3地点は順不同。2か所以上で発見を集め、拠点で振り返ると達成です。</p>
+      <div class="camp-stamps">${stops.map((p,i)=>`<span class="${has(s.done,i)?'ink':''}">${icon(['seal','star','anchor'][i])}${p.mark}</span>`).join('')}</div>
+      </aside>`;
+  }
+  function leg(i,label,note,done){
+    const active=selected===i;
+    return act('leg'+i,`<span class="camp-dot">${done?check:i===-1?'発':i===3?'着':i+1}</span>
+      <span>${label}<small>${note}</small></span>`,'camp-leg'+(active?' active':'')+(done?' done':''),active?'aria-current="step"':'');
+  }
+
+  function start(s){
+    if(pendingTheme!==undefined) return `${cardHead('ヒロノット　／　テーマ変更','「'+themes[pendingTheme].name+'」で出発し直す？')}
+      <p>今の町巡りの印と振り返りの結果が消えます。地図の現地スタンプと合宿後の記録は残ります。</p>
+      ${act('restart','テーマを変えて出発する','primary')}
+      ${act('leg-1','今のテーマを続ける')}`;
+    return `${cardHead('出発　／　ヒロノット','今日は何を聞いてみる？')}
+      <p>仲間と「聞く役」と「紹介する役」を決めて、途中で交代しよう。ひとりでも参加できます。選んだテーマで町の人への質問が変わります。</p>
+      <div class="camp-themes">${themes.map((t,i)=>act('theme'+i,`<span>0${i+1}</span><b>${t.name}</b>${s.theme===i?check:icon('next')}`,'camp-theme',s.theme===i?'aria-pressed="true" disabled':'aria-pressed="false"')).join('')}</div>
+      ${s.theme>=0?act('next','次の行程へ '+icon('next'),'primary'):'<p class="hint">テーマを押して出発。行きと帰りの交通を先に確認しよう。</p>'}
+      <div class="camp-links">${goMap(3,has(flags.visits,3))}${link(hubs.access,'会場・交通')}${link(hubs.origin,'この校舎の物語')}</div>
+      <p class="camp-note">歩行中の操作は避け、海辺や車道には近づかないでください。悪天候や移動が難しいときはヒロノットで記事を使って参加できます。</p>`;
+  }
+
+  function stopStage(s,i){
+    const stop=stops[i];
+    const head=cardHead('まち巡り　／　'+stop.name,stop.title)+`<p>${stop.place}</p><div class="camp-links">${goMap(i,has(flags.visits,i))}${i===1?link('https://www.town.hirono.iwate.jp/doc/2015070700031/','開館案内'):''}</div>`;
+    if(s.theme<0) return head+`<p class="camp-note">最初にヒロノットでテーマを選ぼう。</p>${act('leg-1','出発準備へ','primary')}`;
+    if(has(s.done,i)){
+      return head+`<div class="camp-voice earned">${check}<strong>「${stop.mark}」の印を獲得</strong><p>${has(s.talked,i)?'対話':'資料'}で見つけた「${stop.token}」を覚えておこう。</p></div>
+        ${act('next',count(s.done)>=2?'ヒロノットで振り返る':'次の地点へ','primary')}
+        <div class="camp-links">${act('undo','この印を取り消す','camp-text')}${link(stop.href,stop.source)}</div>`;
+    }
+    const direct=mode==='talk';
+    return head+`<div class="camp-modes" role="group" aria-label="交流の方法">
+      ${act('conversation','町の人と話す','',`aria-pressed="${direct}"`)}
+      ${act('article','資料で交流する','',`aria-pressed="${!direct}"`)}
+      </div>
+      ${direct?`<p class="camp-note">交流を希望する方に、まず都合を聞こう。接客中や作業中は声をかけず、断られたらお礼を言って「資料で交流する」へ。撮影や個人情報の記録は不要です。</p>
+        <p class="camp-intro">「${talkIntro}」</p>
+        <div class="camp-voice"><small>お話しできたら　／　${themes[s.theme].name}</small><strong>${stop.ask[s.theme]}</strong></div>
+        <p>心に残ったことを一つ自分の言葉で返し、最後にお礼を伝えよう。</p>`:
+        `<div class="camp-voice"><small>町の資料から</small><p>${stop.reading}</p>${link(stop.href,stop.source)}</div>`}
+      <p class="camp-question">${stop.prompt}</p>
+      <p class="hint">仲間と一言ずつ交換しよう。一人のときは、帰ってから話す一言を考えよう。</p>
+      ${act(direct?'talk':'read',direct?'話を聞いてお礼を伝えた':'資料を読んで一言を考えた','primary')}`;
+  }
+
+  function debrief(s){
+    const report=campReport(s);
+    if(!report) return `${cardHead('帰着　／　ヒロノット','町の発見を持ち帰ろう')}
+      <p>${s.theme<0?'出発準備をしてから、':''}あと${2-count(s.done)}か所で町の人の話や資料に出会うと、発表の準備ができます。</p>
+      ${act(s.theme<0?'leg-1':'next','行程を進める','primary')}`;
+    const left=stops.findIndex((_,i)=>!has(s.done,i));
+    return `${cardHead('帰着　／　ヒロノット',s.returned?'おかえり、洋野の仲間！':'30秒で発見を話そう')}
+      ${s.returned?`<p class="camp-badge">${icon('seal')}称号　洋野の${themes[s.theme].role}</p>
+      <p>${count(s.done)}か所の発見をつなぎました。次は合宿のあと、仲間と洋野町の話をする日を決めよう。</p>`:
+      `<p>ヒロノットで、聞いた話や資料から発見を一つ紹介しよう。相手の名前や発言は伏せて、自分なら何を作れるかを添えてみよう。ひとりのときは、30秒で人に話せるように自分の言葉でまとめよう。</p>`}
+      <div class="camp-voice"><small>発表の例　／　自由に言い換えてみよう</small><p>${report}</p></div>
+      ${s.returned?btn('aftercamp','合宿後の予定を立てる '+icon('next'),'primary'):act('return','発表・振り返りを終えた','primary')}
+      <div class="camp-links">${goMap(3,has(flags.visits,3))}${left>=0?act('leg'+left,'残りの1か所に挑戦','camp-text'):''}</div>`;
+  }
+
+  function focusBoard(selector){
+    const panel=root.querySelector(selector);
+    if(!panel) return;
+    panel.focus({preventScroll:true});
+    if(panel.getBoundingClientRect().top<0 || panel.getBoundingClientRect().top>window.innerHeight*.3) {
+      panel.scrollIntoView({block:'start'});
+    }
+  }
+  function drawTrail(move=false){
+    const s=trail();
+    const content=selected===-1?start(s):selected===3?debrief(s):stopStage(s,selected);
+    root.querySelector('#camp-board').innerHTML=`<div class="camp-grid">${travel()}<section class="camp-panel" tabindex="-1" aria-label="今回のミッション">${content}</section></div>`;
+    root.querySelector('#camp-privacy').innerHTML=privacy();
+    if(move) focusBoard('.camp-panel');
+  }
+  function nextStop(s){
+    if(s.theme<0) return -1;
+    if(count(s.done)>=2) return 3;
+    return stops.findIndex((_,i)=>!has(s.done,i));
+  }
+  function open(index){
+    pendingTheme=undefined; selected=index; mode='talk'; drawTrail(true);
+  }
+  function updateTrail(action,index){
+    const s=advance(trail(),action,index);
+    save('trail',pack(s));
+    chime(action==='return'?990:660);
+    if(action==='start') return open(nextStop(s));
+    drawTrail(true);
+  }
+
+  function milestone(task,i){
+    const [label,url]=resources[i];
+    const timing=task.date?smallDate(task.date)+(task.due&&!task.done?'　いま取り組めます':''):'日付の設定は任意';
+    return `<section class="camp-panel follow" tabindex="-1" id="challenge-${i}">
+      <div class="camp-topline"><b>${task.days}日後</b><span>${task.done?'達成済み':timing}</span></div>
+      <h3>${task.title}</h3>
+      <p>${task.detail}</p>
+      <div class="camp-links">${link(url,label)}${i===2?link(hubs.voices,'洋野町の声'):''}</div>
+      <details class="camp-sample"><summary>仲間を誘う文例</summary>
+        <p>${resources[i][2]}<br>${url}</p>
+        ${act('copy'+i,'文例をコピー','plain')}<small>コピーのみ。自動送信はしません。</small>
+      </details>
+      ${act('complete'+i,(task.done?check:'')+['仲間に記事を紹介した','仲間を誘った','次に関わる日を決めた'][i],task.done?'plain done':'plain',`aria-pressed="${task.done}"`)}
+      </section>`;
+  }
+  function giveBack(){
+    const s=trail();
+    const example=themes[s.theme]?.idea || '次に来る仲間に渡せる、駅からの案内地図';
+    return `<article class="camp-panel follow give-back">
+      ${cardHead('卒業制作　／　もう一歩','町の人に試してもらおう')}
+      <p>${s.theme>=0?'「'+themes[s.theme].name+'」で考えた案':'例えば、こんなアイデア'}を、まずは紙や画面1枚で形にしてみよう。</p>
+      <div class="camp-voice"><small>試作品のヒント</small><strong>${example}</strong></div>
+      <ol>
+        <li>町の団体の発信を読み、参加できる催しや相談の機会を探す。</li>
+        <li>相手が希望したら試作品を見せて「どこを直すと使いやすいですか？」と一つだけ聞く。</li>
+        <li>お礼を伝え、希望があれば直したものを次に見てもらう日を相談する。</li>
+      </ol>
+      <p class="hint">写真や発言は許可なく使わず、公開や配布は関係者と相談してください。機会がなければ、まず同期に見てもらおう。</p>
+      <div class="camp-links">${link(hubs.voices,'町の団体の発信')}${link(hubs.events,'催しの案内')}</div>
+    </article>`;
+  }
+  function drawAfter(focus){
+    const end=endFromCode(flags.campDate);
+    const month=monthlyTask();
+    displayedMonth=month.key;
+    const tasks=schedule(end,flags.follow);
+    const monthlyDone=flags.lastMonth>=month.key;
+    const visits=flags.months;
+    const milestoneCount=count(flags.follow);
+    const status=milestoneCount===3?(visits>=3?'洋野の常連':'洋野の橋渡し役'):'合宿後の約束';
+    root.querySelector('#camp-board').innerHTML=`
+      <div class="camp-grid after">
+        <aside class="camp-panel planner" tabindex="-1">
+          ${cardHead('合宿のあと　／　日本時間','次に関わる日を決める')}
+          <p>キャンプの終了日を選ぶと、7日・30日・90日後の日付が入ります。卒業生は今日を起点に始めても大丈夫です。</p>
+          <form id="end-form">
+            <label for="camp-date">終了日または再スタート日</label>
+            <div class="camp-date"><input type="date" id="camp-date" min="2000-01-01" max="9998-12-31" value="${end||todayJST()}" required>
+              <button type="submit" class="plain">日程を設定</button></div>
+            <p role="alert" class="camp-error"></p>
+          </form>
+          ${end?`<ol class="camp-schedule">${tasks.map(t=>`<li><span>${t.days}日後</span>${smallDate(t.date)}</li>`).join('')}</ol>
+            ${act('download','予定3件を保存（.ics）','primary')}
+            <p class="hint">保存したファイルをカレンダーに取り込んでください。通知はカレンダー側で設定します。日程を変更しても取り込み済みの予定には反映されません。</p>`:''}
+          <div class="camp-stats">
+            <strong>${status}</strong>
+            <p>約束 ${milestoneCount} / 3　・　活動した月 ${visits}か月</p>
+            <progress max="3" value="${milestoneCount}" aria-label="合宿後に達成した約束"></progress>
+            <p class="hint">3つの約束を果たすと「洋野の橋渡し役」、さらに3か月分の月替わり課題で「洋野の常連」に。連続でなくても大丈夫です。</p>
+          </div>
+          <div class="camp-links">${link(hubs.guide,'町の発信をフォローする方法')}${link('https://hirono-shiori.jp/','ひろのの栞のお便り')}</div>
+        </aside>
+        <div class="camp-follow">
+          <article class="camp-panel month" id="month" tabindex="-1">
+            ${cardHead((month.key%100)+'月のクエスト　／　毎月更新',month.title)}
+            <p>${month.task}</p>
+            <div class="camp-links">${link(month.url,'今月の手がかり')}</div>
+            ${act('monthly',(monthlyDone?check+'今月は達成済み':'今月の活動を終えた'),monthlyDone?'plain done':'primary',monthlyDone?'disabled':'')}
+          </article>
+          <p class="hint">日程は目安です。できたら印をつけよう。3つの約束の印は、もう一度押すと取り消せます。</p>
+          ${tasks.map(milestone).join('')}
+          <div class="camp-links">${btn('camp','町巡りに戻る')}${btn('town','洋野とつながる')}</div>
+        </div>
+        ${giveBack()}
+      </div>`;
+    if(draftDate!==undefined){
+      root.querySelector('#camp-date').value=draftDate;
+      dateEdited();
+    }
+    root.querySelector('#camp-privacy').innerHTML=privacy();
+    if(focus) focusBoard(focus);
+  }
+  function refreshMonth(){
+    if(current!=='aftercamp' || !root?.isConnected || displayedMonth===monthlyTask().key) return false;
+    drawAfter();
+    notice('月が替わりました。今月の課題を確認してください');
+    return true;
+  }
+  window.addEventListener('focus',refreshMonth);
+  document.addEventListener('visibilitychange',()=>{ if(!document.hidden) refreshMonth(); });
+  function dateEdited(){
+    const value=root.querySelector('#camp-date').value;
+    const end=endFromCode(flags.campDate);
+    const changed=end!==value;
+    draftDate=changed?value:undefined;
+    const button=root.querySelector('[data-camp="download"]');
+    if(button) button.disabled=changed;
+    root.querySelector('.camp-error').textContent=end && changed?'変更した日付は「日程を設定」で反映してください。':'';
+  }
+  function scheduleForm(e){
+    e.preventDefault();
+    try{
+      const iso=root.querySelector('#camp-date').value;
+      const code=dayCode(iso);
+      save('campDate',code);
+      draftDate=undefined;
+      drawAfter('.planner');
+      notice('3回の日程を設定しました');
+    } catch { root.querySelector('.camp-error').textContent='有効な日付を選んでください。'; }
+  }
+  function download(){
+    const end=endFromCode(flags.campDate);
+    if(!end || end!==root.querySelector('#camp-date').value) return dateEdited();
+    const url=URL.createObjectURL(new Blob([createICS(end)],{type:'text/calendar;charset=utf-8'}));
+    const a=document.createElement('a');
+    a.href=url; a.download='hirono-'+end+'.ics';
+    root.append(a); a.click(); a.remove();
+    setTimeout(()=>URL.revokeObjectURL(url),30000);
+  }
+  async function copy(i){
+    const [,url,txt]=resources[i];
+    try {
+      await navigator.clipboard.writeText(txt+'\n'+url);
+      notice('文例をコピーしました');
+    } catch { notice('文例を長押ししてコピーしてください'); }
+  }
+  function handle(e){
+    const key=e.target.closest('[data-camp]')?.dataset.camp;
+    if(!key) return;
+    const i=Number(key.slice(-1));
+    if(current==='aftercamp'){
+      if(key==='download') return download();
+      if(key.startsWith('copy')) return copy(i);
+      if(key==='monthly'){
+        if(refreshMonth() || flags.lastMonth>=displayedMonth) return;
+        const {last,total}=completeMonth(flags.lastMonth,flags.months,displayedMonth);
+        save('lastMonth',last); save('months',total);
+        chime(880); drawAfter('#month');
+        return notice('今月の活動に印をつけました');
+      }
+      if(key.startsWith('complete')){
+        save('follow',flags.follow^(1<<i));
+        chime(660); drawAfter('#challenge-'+i);
+        notice(has(flags.follow,i)?'約束に印をつけました':'印を取り消しました');
+      }
+      return;
+    }
+    if(key.startsWith('theme')){
+      if(!trail().done) return updateTrail('start',i);
+      pendingTheme=i;
+      return drawTrail(true);
+    }
+    if(key==='restart' && pendingTheme!==undefined) return updateTrail('start',pendingTheme);
+    if(key.startsWith('leg')) return open(Number(key.slice(3)));
+    if(key.startsWith('map')) return showMap(i,true);
+    if(key==='next') return open(nextStop(trail()));
+    if(key==='article'||key==='conversation'){
+      mode=key==='article'?'read':'talk'; drawTrail(true); return;
+    }
+    if(['talk','read','undo','return'].includes(key)) updateTrail(key,selected);
+  }
+  return {
+    camp(){ pendingTheme=undefined; selected=nextStop(trail()); mode='talk'; scene(false); },
+    resumeCamp(){ scene(false); focusBoard('.camp-panel'); },
+    aftercamp(){ scene(true); }
+  };
+}

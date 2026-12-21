@@ -25,6 +25,13 @@ python3 -m http.server 8080 --directory prototype
 - 「まち歩き」は種市駅南側、ウニーク、種市海浜公園、宿戸のヒロノットの4地点。現地スタンプは任意です。全3海域と図鑑9問の達成に加え、地域の活動を1つ自己チェックすると「洋野の語り部」になります。
 - 「洋野とつながる」では週替わりの六号の便り（毎週月曜、日本時間、全4通）、地元の人の記事、催し、体験、学校の情報へ進めます。ヒロノットはスパルタキャンプの会場として紹介しています。募集状況は町の発信をご確認ください。登録、応募、特典発行をゲームでは受け付けません。
 
+## 洋野町スパルタキャンプで使う
+
+- [合宿中の町巡り](https://nambu-moguri.com/#camp) は宿戸の[ヒロノット](https://hirono-nigiwai.com/shisetsu#access)で出発準備。「暮らし」「食と仕事」「人のつながり」からテーマを決めます。種市駅前・ウニーク・種市海浜公園から好きな順で2地点以上を選び、ヒロノットで30秒の発表か一人での振り返りをすると達成です。出発地点で別のテーマを選び直せます。
+- 宿戸と種市は離れています。移動時間、天候、帰りの交通、開館情報を確認してください。交流は相手が希望するときに限り、受け入れの事前合意や施設の公認はありません。来訪・測位・購入・撮影は不要です。会場で[ひろのの栞](https://hirono-shiori.jp/)や[町の公園案内](https://www.town.hirono.iwate.jp/doc/2022041400012/)を使っても達成できます。
+- [合宿のあと](https://nambu-moguri.com/#aftercamp) は既に修了した人も直接開始できます。任意の起点日から7日後に町の人の記事を紹介、30日後に[町の催し](https://portal.town.hirono.iwate.jp/event/)に仲間を誘い、90日後に次の交流日を相談。合宿で考えた試作品を希望者に見てもらう卒業制作も用意しています。3つの約束と月替わり課題（日本時間、年12題を繰り返し）は自己申告です。
+- 3回の終日予定を端末内で生成し、任意で .ics 形式でダウンロードできます。通知は取り込み先で設定します。起点の変更は既に取り込んだ予定を更新しません。文例は手元にコピーするだけで、ゲームからメールや招待を送る機能はありません。
+
 ## 構成と出典
 
 | 場所 | 内容 |
@@ -33,6 +40,7 @@ python3 -m http.server 8080 --directory prototype
 | `prototype/js/dive.js`、`js/hose.mjs` | Three.js と Canvas による海底調査、送気パズル |
 | `prototype/js/field.js`、`js/geo.mjs` | Leaflet、測位、距離と精度の判定 |
 | `prototype/js/guide.mjs` | 各クイズの根拠、活動、週替わりの便り |
+| `prototype/js/camp.mjs`、`js/camp-ui.mjs`、`js/camp-calendar.mjs` | 交流の質問・出典、進行、修了生の課題とカレンダー |
 | `prototype/classic.html`、`config/game-config.json` | 初代版の設定と共通の計測先リンク |
 | `prototype/about/`、`prototype/pitch/` | 紹介ページと初代発表時の資料 |
 | `functions/`、`db/` | 既存の計測用 Pages Functions と D1 |
@@ -41,12 +49,12 @@ python3 -m http.server 8080 --directory prototype
 - [洋野町の歴史資料](https://www.town.hirono.iwate.jp/doc/2013051500045/)と[岩手県立種市高等学校の年表](https://tan-hs.note.jp/n/n4f487b03218a)を照合。1898年の座礁と翌1899年の技術伝承を区別しています。六号、調査海域、沈船や週替わりの便りは創作。町や学校の公認・監修を意味しません。
 - 最初の3地点は[みちのく潮風トレイルQ&A集 p.57](https://m-tc.org/wp-content/uploads/2023/08/%E3%80%90%E6%9C%80%E7%B5%82%E7%89%88%E3%80%91FAQ.pdf#page=57)の駐車場代表点。4地点目は[ヒロノットの案内](https://hirono-nigiwai.com/shisetsu#access)と[地理院地図・空中写真](https://maps.gsi.go.jp/#18/40.36791/141.74757/)を照合した建物周辺の目安です。現地実測は行っていません。駐車場内への立ち入りは不要です。
 - [地理院タイル](https://maps.gsi.go.jp/development/ichiran.html)は表示範囲に応じて読み込みます。HTTPS または localhost でボタンを押した場合に限り、ブラウザの位置情報を1回使用します。推定誤差60m以内かつ直線距離＋推定誤差が120m以内で判定。実座標に合わせたタイル要求、座標の送信、保存、常時追跡は行いません。測位の拒否や低精度、地図の障害時にも一覧とクイズを利用できます。
-- 最高得点と各種達成フラグは同一ブラウザの localStorage に保存され、共用端末では他の利用者も見られます。手帳や現地スタンプにサーバー上のアカウント、公開機能、実際の特典はありません。成績のコピーに現地情報は含みません。
+- 最高得点と各種達成フラグ、町巡りのテーマと選択した交流方法、任意の起点日、最後に月替わり課題を達成した年月と達成月数は同一ブラウザの localStorage に保存され、共用端末では他の利用者も見られます。手帳や現地スタンプにサーバー上のアカウント、公開機能、実際の特典はありません。成績のコピーに現地情報は含みません。町巡りの会話内容、氏名、連絡先は入力不要です。町巡りと修了後の進捗は送信しません。
 - 題字は Yuji Syuku（SIL OFL 1.1、`prototype/assets/Yuji-OFL.txt`）。背景・海域イラストは本作向けの AI 生成素材。3D モデル、アニメーションとパズルはコードで作成。個人が写る非公開の資料や履歴は配信ルートの外で管理してください。
 
 ## 計測
 
-新版は game_version 2.0.0、初代は 1.0.0 です。クライアントは次のイベントを送信します（詳細な契約は [`docs/tracking-worker.md`](docs/tracking-worker.md)）。
+新版は game_version 2.1.0、初代は 1.0.0 です。クライアントは次のイベントを送信します（詳細な契約は [`docs/tracking-worker.md`](docs/tracking-worker.md)）。
 
 - `game_started` / `game_completed` / `replay_started` — `POST /events`
 - `official_link_clicked` — 外部リンクを `GET /go/:destinationId?sid=` 経由にすることでWorker側が記録

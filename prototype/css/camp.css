@@ -1,0 +1,145 @@
+/* The town trail is a playable second entry point on the existing title screen. */
+.camp-launch{display:flex;align-items:center;justify-content:center;gap:12px;width:max-content;max-width:100%;margin:20px auto 0;padding:13px 22px;border:1px solid #f3cd88b8;color:#ffe1a1;background:#04273ee0;border-radius:40px;font-size:clamp(14px,1.14vw,19px);letter-spacing:.045em;font-weight:700;box-shadow:0 4px 18px #00152335}
+.camp-launch .qicon{width:1.35em}
+.camp-launch [data-icon=next]{width:1em}
+.camp{max-width:1020px;margin:auto;line-height:1.75;color:#e6f2f2;font-size:15px}
+.camp strong,.camp h3{color:var(--ivory)}
+.camp-hero{position:relative;isolation:isolate;overflow:hidden;display:flex;align-items:center;min-height:clamp(190px,21vw,255px);border-radius:22px 22px 0 0;background:url(../assets/camp.webp) center 38%/cover}
+.camp-hero:before{content:"";position:absolute;inset:0;z-index:-1;background:linear-gradient(90deg,#052437f7 0%,#052437a8 23%,transparent 48%),linear-gradient(transparent 75%,#03233078)}
+.camp-hero div{padding:4%}
+.camp-hero span,.camp-label{color:var(--gold);font-weight:700;font-size:13px;letter-spacing:.11em}
+.camp-hero strong{display:block;line-height:1.62;letter-spacing:.08em;font-family:var(--serif);font-size:clamp(22px,2.55vw,32px);margin-top:9px;text-shadow:0 2px 8px #012032}
+.camp-tabs,.camp-modes{display:flex;text-align:center}
+.camp-tabs{border:1px solid var(--line);border-radius:0 0 18px 18px;background:#052536;overflow:hidden;margin-bottom:20px}
+.camp-tabs button,.camp-modes button{flex:1;display:flex;align-items:center;justify-content:center;gap:10px;color:#bbd8de;font-size:16px;letter-spacing:.07em;font-weight:700;min-height:58px}
+.camp-tabs .active{color:var(--gold);background:#0c394b;box-shadow:inset 0 -3px var(--gold)}
+.camp-tabs button:focus-visible,.camp-modes button:focus-visible{outline-offset:-4px}
+.camp-grid{display:grid;grid-template-columns:minmax(268px,35%) minmax(0,1fr);gap:20px;align-items:start}
+.camp-route,.camp-panel{border:1px solid var(--line);border-radius:19px;padding:clamp(19px,2.6vw,32px);background:#082c3fef}
+.camp-panel{scroll-margin-top:15px}
+.camp-panel:focus{outline:none}
+.camp-panel h3{font:700 clamp(21px,2.1vw,28px)/1.45 var(--serif);margin:6px 0 14px;letter-spacing:.04em}
+.camp-panel>.plain,.camp-panel>.primary{margin-top:20px;width:100%;line-height:1.5}
+.camp-topline{display:flex;justify-content:space-between;align-items:center;gap:10px;font-size:15px;font-weight:600;color:var(--gold)}
+.camp-topline span{font-size:13px;color:var(--aqua)}
+.camp-route{background:linear-gradient(150deg,#0d3e52,#082636);padding:23px}
+.camp-rail{position:relative;display:grid;margin:16px 0}
+.camp-rail:before{position:absolute;content:"";left:24px;top:24px;bottom:24px;border-left:1px dashed #aedce27a}
+.camp-leg{position:relative;display:flex;gap:14px;align-items:center;text-align:left;padding:8px 9px;border:1px solid transparent;font-weight:700;border-radius:12px;line-height:1.55}
+.camp-leg small{display:block;color:#adced2;font-size:12px;font-weight:400}
+.camp-leg.active{color:var(--gold);background:#143e4a;border-color:#dbbe7e99}
+.camp-dot{border-radius:50%;font:600 14px/1.2 Georgia,var(--serif);border:1px solid #a9d4dc90;background:#082739;width:29px;height:29px;display:grid;place-items:center;flex-shrink:0}
+.camp-leg.active .camp-dot{background:var(--gold);color:#102933}
+.camp-leg.done .camp-dot{background:#7de0c9;color:#082c3a}
+.camp-stamps{display:flex;gap:10px;justify-content:space-around;margin-top:18px;border-top:1px solid var(--line);padding-top:18px}
+.camp-stamps span{display:grid;justify-items:center;color:#adc9d1;font-size:12px;gap:6px}
+.camp-stamps .qicon{width:44px;height:44px;padding:9px;border:1px dashed;border-radius:50%}
+.camp-stamps .ink{color:var(--gold)}
+.camp-stamps .ink .qicon{border:3px double;transform:rotate(-12deg);background:#eaaa4622}
+.camp-themes{display:grid;gap:9px;margin:19px 0}
+.camp-theme{display:flex;align-items:center;gap:18px;border:1px solid #9fcacc68;background:#032333;padding:15px 18px;text-align:left;border-radius:12px}
+.camp-theme span{font:500 16px Georgia,serif;letter-spacing:.06em;color:var(--gold)}
+.camp-theme .qicon{color:var(--gold);margin-left:auto;width:18px}
+.camp-theme[aria-pressed=true]{border-color:#97e3d4;background:#114752;opacity:1}
+.camp .primary:disabled{opacity:.5;cursor:not-allowed}
+.camp-links,.camp-text,.camp-map,.camp-badge,.camp-voice.earned strong{display:flex;align-items:center;gap:6px;flex-wrap:wrap}
+.camp-links{gap:10px 18px;margin-top:16px}
+.camp-links .source{margin:0}
+.camp-text,.camp-map{color:var(--gold);font-size:14px;min-height:36px;text-decoration:underline;text-underline-offset:4px}
+.camp-map .qicon{width:18px;height:18px}
+.camp-note{margin-top:18px;padding:11px 14px;font-size:13px;border-radius:10px;background:#013047;color:#cae5eb}
+.camp-modes{border-radius:30px;background:#04202e;padding:4px;margin:18px 0}
+.camp-modes button{border-radius:28px;font-size:14px;letter-spacing:.01em;min-height:44px}
+.camp-modes [aria-pressed=true]{background:#97e3d4;color:#082435}
+.camp-intro,.camp-question{margin:18px 0 8px}
+.camp-voice{margin:17px 0;border-left:3px solid #ffcb7d;background:linear-gradient(100deg,#154453,#11384c);border-radius:0 12px 12px 0;padding:16px 20px}
+.camp-voice small{display:block;font-size:12px;color:var(--gold);margin-bottom:5px;letter-spacing:.1em}
+.camp-voice strong{font:700 19px/1.78 var(--serif)}
+.camp-voice.earned>.qicon{color:var(--gold);width:32px;height:32px;margin-bottom:8px}
+.camp-voice.earned strong{font:700 17px/1.5 var(--serif);margin-bottom:9px}
+.camp-badge{color:var(--gold);font-size:17px;margin-bottom:15px}
+.camp-info,.camp-privacy{font-size:13px;line-height:1.85;color:#b9d6df;margin-top:20px}
+.camp-info{padding:12px 0;border-block:1px solid var(--line)}
+.camp-info p{margin-top:12px}
+.camp summary{cursor:pointer;color:var(--gold);padding:5px 0;font-weight:600}
+.camp-grid.after{grid-template-columns:minmax(320px,40%) minmax(0,1fr)}
+.camp-follow{display:grid;gap:17px;min-width:0}
+.camp .give-back ol{padding-left:1.4em;margin:0 0 17px}
+.camp .give-back li+li{margin-top:9px}
+.camp .give-back li::marker{color:var(--gold)}
+@media(min-width:801px){
+  .camp-grid.after{grid-template-rows:auto 1fr}
+  .camp-follow{grid-row:1 / 3;grid-column:2}
+}
+.month{background:linear-gradient(130deg,#144e55,#06293e);border-color:#6edec688}
+.month .camp-label{color:#91eadc}
+.camp .follow h3{font-size:21px;margin:11px 0}
+.camp-sample{border-top:1px solid var(--line);margin-top:17px;padding:12px 0 0;overflow-wrap:anywhere;font-size:14px}
+.camp-sample .plain{margin:12px 0;font-size:13px;min-height:37px;padding:6px 12px}
+.camp-sample small{display:block;color:#c2e0e4}
+.camp .planner h3{font-size:23px}
+.camp form{margin-top:18px}
+.camp form label{font-size:13px;font-weight:600;color:var(--aqua)}
+.camp-date{display:flex;flex-wrap:wrap;gap:9px;margin-top:7px}
+.camp-date input{min-width:0;max-width:100%;flex:1 0 144px;min-height:46px;color:var(--ivory);font-size:16px;border:1px solid #abcfd67d;border-radius:12px;padding:9px;background:#042133}
+.camp-date .plain{padding:10px;font-size:14px;min-height:46px;border-radius:12px}
+.camp-error{font-size:14px;color:#ffb481}
+.camp-schedule{padding:0;list-style:none}
+.camp-schedule li{display:flex;gap:25px;border-bottom:1px solid var(--line);padding:7px 0;font-variant-numeric:tabular-nums}
+.camp-schedule span{color:var(--gold);width:5em}
+.camp .planner .hint{margin-top:14px}
+.camp-stats{border-top:1px solid var(--line);margin-top:22px;padding-top:18px}
+.camp-stats strong{font-family:var(--serif);font-size:19px;color:var(--gold)}
+.camp-stats p{margin:7px 0 0}
+.camp-stats progress{width:100%;height:10px;accent-color:#9ae6d2}
+@media (hover:hover){
+  .camp-theme:enabled:hover,.camp-leg:hover,.camp-launch:hover{background-color:#15516a;border-color:var(--gold)}
+  .camp-text:hover,.camp-map:hover,.camp summary:hover{color:white}
+}
+@media(max-width:800px){
+  .camp-grid,.camp-grid.after{grid-template-columns:minmax(0,1fr);gap:13px}
+  .camp-hero{min-height:150px;background-position:57% center}
+  .camp-hero strong{font-size:21px}
+  .camp-hero span{font-size:11px}
+  .camp-route{padding:14px}
+  .camp-rail{display:flex;justify-content:space-between;gap:3px;margin:8px 0}
+  .camp-rail:before{border-left:0;border-top:1px dashed #aedce27a;left:10%;right:10%;top:22px}
+  .camp-leg{flex-direction:column;flex:1;padding:7px 0;gap:6px;font-size:12px;text-align:center;letter-spacing:0}
+  .camp-leg small,.camp-stamps,.park-prefix{display:none}
+  .camp-leg span:last-child{max-width:6em}
+  .camp-leg.active{background:#113546aa}
+  .camp-tabs{margin-bottom:14px}
+  .camp-tabs button{font-size:14px;letter-spacing:.02em;gap:6px;min-height:50px}
+  .camp-panel{padding:17px}
+  .camp{font-size:14px}
+  .camp-topline{font-size:14px}
+  .camp-label,.camp-topline span{font-size:12px}
+  .camp-theme{padding:12px 15px}
+  .camp-panel h3{font-size:21px}
+  .camp-voice{padding:14px}
+  .camp-modes button{font-size:13px}
+}
+@media(max-width:550px){
+  .camp-hero{aspect-ratio:2/1;background-position:60% center;align-items:end}
+  .camp-hero:before{background:linear-gradient(transparent 34%,#031c2cf2)}
+  .camp-hero strong{font-size:17px;letter-spacing:.02em;line-height:1.4;margin:0}
+  .camp-hero br{display:none}
+  .camp-hero div{padding:13px}
+  .camp-launch{font-size:13px;gap:7px;padding:11px 15px;margin-top:16px;min-height:44px}
+  .camp-leg{font-size:11px}
+  .camp-leg span:last-child{max-width:5em;line-height:1.4}
+  .camp .camp-voice strong{font-size:17px}
+}
+@media(max-width:360px){
+  .camp-leg{font-size:10px}
+  .camp-route{padding:12px 7px}
+  .camp-modes button{font-size:12px}
+  .camp-launch{font-size:12px}
+}
+@media(orientation:landscape) and (max-height:620px){
+  .camp-launch{margin-top:10px;min-height:36px;padding:6px 14px;font-size:12px}
+}
+@media (max-aspect-ratio:9/10) and (max-height:735px){
+  #home{padding-top:25svh;gap:17px}
+  .opening .prologue{margin:11px 0 15px}
+}
