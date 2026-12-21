@@ -1,65 +1,52 @@
-# 南部もぐり観光RPG
+# 南部もぐり｜洋野町の海底探索ゲーム
 
-岩手県洋野町に伝わる潜水技術「南部もぐり」を題材にした、短時間プレイのゲームアプリです。
-南部もぐりを知らない人に疑似体験を通じて関心を持ってもらい、公式観光情報へ誘導することを目的としています。
+[本番](https://nambu-moguri.com/) ・ [制作の背景](https://nambu-moguri.com/about/) ・ [初代タイムアタック](https://nambu-moguri.com/classic)
 
-**公開中: https://nambu-moguri.com/** （Cloudflare Pages。計測用の Pages Functions + D1 も同一プロジェクトで稼働中）
+岩手県洋野町の潜水文化、海を支える仕事と地域の人に出会うブラウザゲーム。遊びと地域学習のための創作で、潜水の実技教材ではありません。
 
-## 構成
+## すぐに試す
 
-**HTML版（`prototype/`）が唯一の本体です。** Unity版とFastAPI backendは旧設計として `main` から削除済みです（下記「旧実装」参照）。
-
-| ディレクトリ | 内容 |
-|---|---|
-| `prototype/` | ゲーム本体（HTML / CSS / JS、外部ライブラリ非依存） |
-| `docs/` | 設計変更の記録・計測Workerの契約仕様 |
-
-```
-prototype/                  # Pages の静的配信ルート（= 公開されるもの）
-├── index.html              # 画面マークアップ
-├── css/
-│   ├── app.css             # 基本スタイル
-│   └── poster-theme.css    # 深海ポスター調のビジュアルテーマ
-├── js/
-│   ├── config-loader.js    # game-config.json の読み込み
-│   ├── analytics.js        # イベント計測（送信先はこのファイル冒頭で管理）
-│   ├── game-state.js       # 共有状態
-│   ├── ui.js               # 画面描画
-│   └── app.js              # 進行フローと初期化
-├── config/game-config.json # ゲーム数値・地点・景品・表示文言・feature flags
-├── assets/nanbu_return_scene.mp4  # 帰還演出の動画
-└── pitch/                  # 発表資料（公開版。/pitch/ で閲覧可）
-
-functions/                  # Pages Functions（POST /events・GET /go/:destinationId）
-db/schema.sql               # D1 テーブル定義（event_id UNIQUE）
-```
-
-個人が写る写真やトーク履歴などの発表用素材は、リポジトリ外（Git追跡外・デプロイ対象外）で管理しています。
-
-## ゲームループ（1プレイ45〜60秒）
-
-1. 装備準備タイムアタック（8秒。3工程を順番にタップ → 残り時間で最終安全確認を連打）
-2. 準備ランクの決定（ゲージ50%でランク2、85%でランク3）
-3. 潜水地点の選択（ランクが高いほど遠くへ潜れる）
-4. 潜水・宝箱の獲得（地点ごとに招待券・クーポンが確定で出る）
-5. 装備解除・帰還演出（動画。タップでスキップ可能）
-6. 結果表示 →「もう一度潜る」で再プレイ
-
-## 動かし方
-
-設定JSONのfetchと動画再生のため、**`file://` 直開きは不可**です。必ずローカルサーバー経由で開いてください。
+Node.js 22.12 以上を推奨。リポジトリ直下で実行します。
 
 ```bash
-python3 -m http.server 8080
-# PC:               http://127.0.0.1:8080/prototype/
-# 同一ネットワークのスマートフォン: http://<PCのIPアドレス>:8080/prototype/
+npm ci
+npm test
+npm run build
+python3 -m http.server 8080 --directory prototype
+# http://localhost:8080/
 ```
 
-数値・文言・景品の調整は `prototype/config/game-config.json` を編集します。JSは触らなくてよい構成です。
+`npm run build` で Three.js と Leaflet を個別の ES モジュールにまとめ、地図の CSS・画像・ライセンスとともに `prototype/dist/` に生成します。生成物は Git の管理外です。`npm run dev` では事前ビルド後に Pages Functions も起動します。
+
+## 遊び方
+
+- 「冒険をはじめる」から海底の観察、港の点検、沈船の調査を選択。左右長押しで移動して、金色の範囲に針が入ったら調査。PC では矢印キーとスペース。35、40、45秒の各海域で、正確さ、連続成功、残り時間が得点になります。WebGL 2 が使えない場合は Canvas 2D で同じ判定を使います。
+- 船上の送気パズルでは、ホースを回転させてポンプと六号を接続。初代の装備準備、連打、宝箱、帰還動画も「遊び方」から遊べます。
+- 「まち歩き」は種市駅南側、ウニーク、種市海浜公園、宿戸のヒロノットの4地点。現地スタンプは任意です。全3海域と図鑑9問の達成に加え、地域の活動を1つ自己チェックすると「洋野の語り部」になります。
+- 「洋野とつながる」では週替わりの六号の便り（毎週月曜、日本時間、全4通）、地元の人の記事、催し、体験、学校の情報へ進めます。ヒロノットはスパルタキャンプの会場として紹介しています。募集状況は町の発信をご確認ください。登録、応募、特典発行をゲームでは受け付けません。
+
+## 構成と出典
+
+| 場所 | 内容 |
+|---|---|
+| `prototype/index.html`、`js/quest.js`、`css/quest.css` | 画面、進捗、結果、帰還映像 |
+| `prototype/js/dive.js`、`js/hose.mjs` | Three.js と Canvas による海底調査、送気パズル |
+| `prototype/js/field.js`、`js/geo.mjs` | Leaflet、測位、距離と精度の判定 |
+| `prototype/js/guide.mjs` | 各クイズの根拠、活動、週替わりの便り |
+| `prototype/classic.html`、`config/game-config.json` | 初代版の設定と共通の計測先リンク |
+| `prototype/about/`、`prototype/pitch/` | 紹介ページと初代発表時の資料 |
+| `functions/`、`db/` | 既存の計測用 Pages Functions と D1 |
+| `tests/` | 距離、精度、パズル、称号、クイズ、会場リンクなどの回帰テスト |
+
+- [洋野町の歴史資料](https://www.town.hirono.iwate.jp/doc/2013051500045/)と[岩手県立種市高等学校の年表](https://tan-hs.note.jp/n/n4f487b03218a)を照合。1898年の座礁と翌1899年の技術伝承を区別しています。六号、調査海域、沈船や週替わりの便りは創作。町や学校の公認・監修を意味しません。
+- 最初の3地点は[みちのく潮風トレイルQ&A集 p.57](https://m-tc.org/wp-content/uploads/2023/08/%E3%80%90%E6%9C%80%E7%B5%82%E7%89%88%E3%80%91FAQ.pdf#page=57)の駐車場代表点。4地点目は[ヒロノットの案内](https://hirono-nigiwai.com/shisetsu#access)と[地理院地図・空中写真](https://maps.gsi.go.jp/#18/40.36791/141.74757/)を照合した建物周辺の目安です。現地実測は行っていません。駐車場内への立ち入りは不要です。
+- [地理院タイル](https://maps.gsi.go.jp/development/ichiran.html)は表示範囲に応じて読み込みます。HTTPS または localhost でボタンを押した場合に限り、ブラウザの位置情報を1回使用します。推定誤差60m以内かつ直線距離＋推定誤差が120m以内で判定。実座標に合わせたタイル要求、座標の送信、保存、常時追跡は行いません。測位の拒否や低精度、地図の障害時にも一覧とクイズを利用できます。
+- 最高得点と各種達成フラグは同一ブラウザの localStorage に保存され、共用端末では他の利用者も見られます。手帳や現地スタンプにサーバー上のアカウント、公開機能、実際の特典はありません。成績のコピーに現地情報は含みません。
+- 題字は Yuji Syuku（SIL OFL 1.1、`prototype/assets/Yuji-OFL.txt`）。背景・海域イラストは本作向けの AI 生成素材。3D モデル、アニメーションとパズルはコードで作成。個人が写る非公開の資料や履歴は配信ルートの外で管理してください。
 
 ## 計測
 
-クライアントは次のイベントを送信します（詳細な契約は [`docs/tracking-worker.md`](docs/tracking-worker.md)）。
+新版は game_version 2.0.0、初代は 1.0.0 です。クライアントは次のイベントを送信します（詳細な契約は [`docs/tracking-worker.md`](docs/tracking-worker.md)）。
 
 - `game_started` / `game_completed` / `replay_started` — `POST /events`
 - `official_link_clicked` — 外部リンクを `GET /go/:destinationId?sid=` 経由にすることでWorker側が記録
@@ -86,7 +73,7 @@ destinationId → 実URL の対応表は `game-config.json` の `DESTINATIONS` �
 - 本番URL：**https://nambu-moguri.com/**（発表資料は https://nambu-moguri.com/pitch/ ）
 - ホスティング：Cloudflare Pages（静的配信 + Pages Functions で計測を同居）
 - 保存先：Cloudflare D1（SQLiteベース。KPIをSQLで算出）
-- デプロイ：`npx wrangler pages deploy prototype --project-name=nambu-quest --branch=main`
+- プレビューは `npm run deploy:staging`、本番は `npm run deploy:production` でビルド後に配信します
 - 会場利用はスマートフォンのモバイル通信を前提とする
 
 ## Cloudflare セットアップ（Pages + D1）
@@ -103,7 +90,8 @@ destinationId → 実URL の対応表は `game-config.json` の `DESTINATIONS` �
 ### 初回セットアップ
 
 ```bash
-npm install
+npm ci
+npm run build
 npx wrangler login
 
 # D1 作成（出力の database_id を wrangler.toml に記入）
@@ -116,7 +104,7 @@ npm run db:migrate:remote
 npx wrangler pages project create nambu-quest
 
 # ステージング相当でデプロイ（*.pages.dev）
-npx wrangler pages deploy prototype --project-name=nambu-quest
+npm run deploy:staging
 ```
 
 ダッシュボードで Pages プロジェクトに D1 バインディング `DB` → `nambu-quest-events` を紐づける（production / preview 両方）。
@@ -159,6 +147,6 @@ npx wrangler d1 execute nambu-quest-events --remote \
 
 ## 注意事項
 
-- 装備工程の名称・順番、装備解除を手伝う人数など、ゲーム内の文化的な記述は**暫定**です。種市高校への確認前に確定させないでください（文言は `game-config.json` に分離済みで、監修後の差し替えが容易です）
+- 初代版の装備工程の名称・順番、装備解除を手伝う人数など、ゲーム内の文化的な記述は**暫定**です。種市高校への確認前に確定させないでください（文言は `game-config.json` に分離済みで、監修後の差し替えが容易です）
 - 招待券・クーポンは演出とリンク誘導の検証用です。実物特典としての配布条件は未確定で、リンク先運営者への掲載連絡も未実施です
 - 帰還演出の動画は生成AI（Kling）で作成した仮素材です

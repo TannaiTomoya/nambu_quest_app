@@ -1,5 +1,5 @@
 {
-  "config_version": "1.0.0",
+  "config_version": "1.1.0",
   "_note": "文言・装備工程の名称・順番は文化監修前の暫定。種市歴史民俗資料館等への確認前に確定させないこと。実物特典の運営条件（発行主体・利用確認・失効等）は未確定",
   "features": {
     "analytics": true,
@@ -17,8 +17,8 @@
   },
   "TICKETS": {
     "sparta": {
-      "name": "洋野町スパルタキャンプ招待券",
-      "sub": "プログラミング合宿への特別招待",
+      "name": "ヒロノット交流記念カード",
+      "sub": "洋野町スパルタキャンプの会場を訪ねよう",
       "destinationId": "sparta",
       "iconHtml": "🎟️"
     },
@@ -51,7 +51,7 @@
   ],
   "DESTINATIONS": {
     "_comment": "destinationId→URLの唯一の定義。Pages Functionsの許可リストとクライアントのフォールバックが共有する",
-    "sparta": "https://hirono.spartacamp.jp/",
+    "sparta": "https://hirono-nigiwai.com/",
     "taiken": "https://hirono-dmo.net/2026/06/02/%E3%80%8C%E4%BB%A4%E5%92%8C8%E5%B9%B4%E5%BA%A6-%E7%A8%AE%E5%B8%82%E9%AB%98%E6%A0%A1-%E5%8D%97%E9%83%A8%E3%82%82%E3%81%90%E3%82%8A%E6%BD%9C%E6%B0%B4%E4%BD%93%E9%A8%93%E8%AC%9B%E5%BA%A7%E3%80%8D/",
     "coupon": "https://portal.town.hirono.iwate.jp/coupon/"
   },

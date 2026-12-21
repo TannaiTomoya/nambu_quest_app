@@ -55,3 +55,6 @@ pitch-private/
 prototype/pitch/line-*.png
 prototype/pitch/kabumoto-*.png
 prototype/pitch/*.pdf
+
+# npm run build
+/prototype/dist/

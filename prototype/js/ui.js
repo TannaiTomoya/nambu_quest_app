@@ -113,7 +113,7 @@ function showChestReward() {
     document.getElementById("s-chest").classList.add("is-opened");
     document.getElementById("chest-title").textContent = "特別なものが眠っていた！";
     document.getElementById("chest-text").innerHTML =
-      "光の中から招待券が現れた！<br>" +
+      "ゲーム内の記念品です。実際の招待・割引はありません。<br>" +
       "<div class='ticket-card'>" +
         "<div style='font-size:36px'>" + state.ticket.iconHtml + "</div>" +
         "<div class='ticket-title'>" +

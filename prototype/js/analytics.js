@@ -28,7 +28,7 @@ const ANALYTICS = (() => {
   const GO_BASE = "/go/";
 
   const SCHEMA_VERSION = "2";
-  const GAME_VERSION = "1.0.0";
+  let gameVersion = "1.0.0";
   const QUEUE_KEY = "nambu_event_queue";
   const PLAY_COUNT_KEY = "nambu_play_count";
 
@@ -74,7 +74,7 @@ const ANALYTICS = (() => {
       event: name,
       event_id: uuid(),
       schema_version: SCHEMA_VERSION,
-      game_version: GAME_VERSION,
+      game_version: gameVersion,
       config_version: configVersion,
       environment: ENVIRONMENT,
       source: source,
@@ -172,6 +172,7 @@ const ANALYTICS = (() => {
 
   return {
     init(meta) {
+      gameVersion = meta?.game_version || "1.0.0";
       configVersion = (meta && meta.config_version) || "unknown";
       enabled = !(meta && meta.features && meta.features.analytics === false);
       trackedLinksEnabled = !(meta && meta.features && meta.features.trackedLinks === false);
